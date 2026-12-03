@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8" />
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Dela+Gothic+One&family=IBM+Plex+Mono:wght@400;500&family=Zen+Kaku+Gothic+New:wght@500;700&display=swap" />
+<style>
+  * { box-sizing: border-box; margin: 0; }
+  body { width: 1200px; height: 630px; overflow: hidden; background: #07080d; color: #eef0f5; font-family: 'Zen Kaku Gothic New', sans-serif; position: relative; }
+  .stars { position: absolute; inset: 0; background:
+    radial-gradient(1.5px 1.5px at 6% 14%, #fff 50%, transparent 51%),
+    radial-gradient(1px 1px at 22% 30%, rgb(255 255 255/.6) 50%, transparent 51%),
+    radial-gradient(1px 1px at 38% 8%, #fff 50%, transparent 51%),
+    radial-gradient(1.5px 1.5px at 54% 22%, rgb(255 255 255/.8) 50%, transparent 51%),
+    radial-gradient(1px 1px at 70% 6%, #fff 50%, transparent 51%),
+    radial-gradient(1px 1px at 88% 18%, rgb(255 255 255/.7) 50%, transparent 51%),
+    radial-gradient(1px 1px at 95% 40%, #fff 50%, transparent 51%),
+    radial-gradient(1px 1px at 46% 44%, rgb(255 255 255/.5) 50%, transparent 51%); }
+  .earth { position: absolute; left: 50%; top: 455px; width: 2600px; aspect-ratio: 1; translate: -50% 0; border-radius: 50%;
+    background: radial-gradient(circle at 50% 6%, #0f2b40 0%, #091725 12%, #060b12 30%);
+    box-shadow: 0 0 0 2px rgb(170 222 255/.9), 0 -8px 22px 3px rgb(108 196 255/.45), 0 -40px 90px 16px rgb(82 227 164/.16); }
+  .text { position: absolute; left: 72px; top: 108px; width: 560px; }
+  .brand { display: flex; align-items: center; gap: 14px; font-size: 26px; font-weight: 700; color: #a3d8ff; }
+  .arc { width: 36px; height: 18px; border: 3px solid #6cc4ff; border-bottom: 0; border-radius: 18px 18px 0 0; }
+  h1 { font-family: 'Dela Gothic One', sans-serif; font-weight: 400; font-size: 76px; line-height: 1.05; margin-top: 18px; letter-spacing: -0.02em; }
+  p { margin-top: 26px; font-size: 26px; line-height: 1.6; color: #c4cad8; font-weight: 500; }
+  .meta { margin-top: 22px; font-family: 'IBM Plex Mono', monospace; font-size: 20px; color: #7a8296; }
+  .meta b { color: #52e3a4; font-weight: 500; }
+  .fan { position: absolute; right: 30px; top: 70px; width: 470px; height: 470px; }
+  .card { position: absolute; width: 230px; height: 322px; border-radius: 14px; padding: 8px; left: 120px; top: 40px; transform-origin: 50% 110%; box-shadow: 0 18px 40px rgb(0 0 0/.55); }
+  .face { height: 100%; background: #fbfaf6; border-radius: 8px; padding: 12px; display: flex; flex-direction: column; gap: 10px; color: #1a1f33; }
+  .nm { display: flex; justify-content: space-between; align-items: center; font-weight: 700; font-size: 18px; }
+  .bd { font-family: 'Dela Gothic One'; font-size: 13px; color: #fff; padding: 1px 9px; border-radius: 99px; }
+  .art { flex: 1; border-radius: 6px; display: grid; place-items: center; }
+  .art img { width: 112px; height: 112px; border-radius: 26px; box-shadow: 0 6px 16px rgb(0 0 0/.3), 0 0 0 4px #fff; }
+  .st { display: flex; justify-content: space-between; font-size: 11px; color: #5a6278; font-weight: 700; background: #f0eee7; border-radius: 5px; padding: 6px 8px; }
+  .st b { font-family: 'Dela Gothic One'; font-weight: 400; font-size: 15px; color: #1a1f33; }
+  .c1 { transform: rotate(-14deg) translateX(-56px); background: linear-gradient(135deg,#c8f7e2,#1fa874 40%,#e6fff3 58%,#138a5e); }
+  .c1 .bd { background: #1a8a5f; } .c1 .art { background: radial-gradient(circle at 50% 40%, #c9f2e0, #2c6b55); }
+  .c2 { transform: rotate(14deg) translateX(70px); background: linear-gradient(135deg,#fff1b8,#d9971c 35%,#fff6cf 52%,#b8770d 70%,#ffe08a); }
+  .c2 .bd { background: #c08516; } .c2 .art { background: radial-gradient(circle at 50% 40%, #ffeec2, #7a5a1a); }
+  .c3 { transform: translateY(-14px); background: conic-gradient(from 30deg, #fff, #ffd6f0, #d6f3ff, #fff7c4, #e0ffe9, #fff); box-shadow: 0 0 40px rgb(255 240 200/.45), 0 18px 40px rgb(0 0 0/.55); }
+  .c3 .bd { background: #0b0d14; color: #fff1c4; } .c3 .art { background: radial-gradient(circle at 50% 40%, #fff6dc, #8c8aa0); }
+</style>
+</head>
+<body>
+  <div class="stars"></div>
+  <div class="earth"></div>
+  <div class="text">
+    <div class="brand"><span class="arc"></span>ATmosphere のアプリ図鑑ガチャ</div>
+    <h1>Atmosphere<br />Gotcha!</h1>
+    <p>アプリがカードになって出てくる。<br />使う人が多いアプリほどレア。何回でも無料。</p>
+    <div class="meta"><b>__COUNT__</b> apps · free to pull</div>
+  </div>
+  <div class="fan">
+    <div class="card c1"><div class="face"><div class="nm">__N1__<span class="bd">SR</span></div><div class="art"><img src="__I1__"></div><div class="st">利用者数（推定）<b>__U1__</b></div></div></div>
+    <div class="card c2"><div class="face"><div class="nm">__N2__<span class="bd">SSR</span></div><div class="art"><img src="__I2__"></div><div class="st">利用者数（推定）<b>__U2__</b></div></div></div>
+    <div class="card c3"><div class="face"><div class="nm">__N3__<span class="bd">LR</span></div><div class="art"><img src="__I3__"></div><div class="st">利用者数（推定）<b>__U3__</b></div></div></div>
+  </div>
+</body>
+</html>

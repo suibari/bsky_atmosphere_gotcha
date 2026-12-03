@@ -500,15 +500,15 @@ async function main() {
 
 	const apps: Omit<CatalogApp, 'no'>[] = plans.map(({ g, host, ownHost, cands }) => {
 		const pick = <K extends keyof RawApp>(k: K) => g.find((r) => r[k] && (!Array.isArray(r[k]) || (r[k] as unknown[]).length))?.[k];
-		let best: string | null = null;
-		let users = 0;
-		for (const p of cands) {
-			const n = usersCache.get(p) ?? 0;
-			if (n > users) {
-				users = n;
-				best = p;
-			}
-		}
+		// いちばん細かい（段数の多い）接頭辞で、利用者がいるものを使う。
+		// atsumeat.suibari.com なら com.suibari.atsumeat を使い、親の com.suibari（同じ作者の全アプリの合計）は
+		// 細かい接頭辞が見つからないときだけの予備にする
+		const counted = cands
+			.map((p) => ({ p, n: usersCache.get(p) ?? 0 }))
+			.filter((c) => c.n > 0)
+			.sort((a, b) => b.p.split('.').length - a.p.split('.').length || b.n - a.n);
+		const best: string | null = counted[0]?.p ?? null;
+		const users = counted[0]?.n ?? 0;
 		const devDid = (pick('devDid') as string | undefined) ?? null;
 		const linkMap = new Map<string, { label: string; url: string }>();
 		for (const r of g) for (const l of r.links ?? []) if (!linkMap.has(l.url)) linkMap.set(l.url, l);

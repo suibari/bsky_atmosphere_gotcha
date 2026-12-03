@@ -31,6 +31,7 @@ ATmosphere（AT Protocol）のアプリがカードになって出てくるガ�
 ```sh
 npm install
 npm run catalog   # カタログを作り直す（約1分）
+node scripts/og/render.mjs   # OGP 画像 static/og.png を作り直す（playwright が必要）
 npm run dev
 ```
 
@@ -45,3 +46,11 @@ npm run build && npx wrangler deploy
 ```
 
 GitHub Actions（`.github/workflows/deploy.yml`）で自動化する場合は、リポジトリの Secrets に `CLOUDFLARE_API_TOKEN` と `CLOUDFLARE_ACCOUNT_ID` を設定する。
+
+公開 URL は `src/app.html` の `og:url` / `og:image` / `twitter:image` に書く（OGP 画像は絶対 URL が必要）。
+
+## 掲載の基準
+
+- ATStore・community.lexicon.app.profile・Courier の **どれか 1 つ以上に載っているアプリだけ** がカードになる（UFOs は利用者数を数えるのにだけ使い、アプリを見つけるのには使わない）
+- ATStore はアイコンが無いもの、名前が test などのお試し登録、URL が example.com などのものを除く
+- 載せたいときは ATStore に登録するか、アプリのアカウントで `community.lexicon.app.profile` レコードを書く（翌日の更新で入る）
