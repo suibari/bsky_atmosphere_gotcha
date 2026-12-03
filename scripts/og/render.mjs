@@ -9,9 +9,11 @@ const root = resolve(here, '../..');
 const { chromium } = await import(process.env.PLAYWRIGHT_PATH ? pathToFileURL(process.env.PLAYWRIGHT_PATH).href : 'playwright');
 
 const { apps } = JSON.parse(await readFile(resolve(root, 'static/data/apps.json'), 'utf8'));
-const top = (r) => apps.filter((a) => a.rarity === r && a.icon && a.name.length <= 12)[0];
+// アイコンが仮の画像のアプリなど、見栄えのしないものは外す
+const SKIP = new Set(['Bluesky', 'Taproot']);
+const top = (r) => apps.filter((a) => a.rarity === r && a.icon && a.name.length <= 12 && !SKIP.has(a.name))[0];
 const fmt = (n) => new Intl.NumberFormat('ja-JP', { notation: n >= 10000 ? 'compact' : 'standard', maximumFractionDigits: 1 }).format(n);
-const picks = [top('SR'), top('SSR'), apps.find((a) => a.rarity === 'LR' && a.icon && a.name !== 'Bluesky')];
+const picks = [top('SR'), top('SSR'), top('ATR')];
 
 let html = await readFile(resolve(here, 'og.html'), 'utf8');
 html = html.replace('__COUNT__', String(apps.length));

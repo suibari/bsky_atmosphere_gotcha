@@ -43,7 +43,7 @@ export function drawTen(groups: Groups, rnd = Math.random): App[] {
 	return out;
 }
 
-/** 確認用：URL に ?debug-rarity=LR,SR を付けると順にそのレア度が出る（localhost のみ） */
+/** 確認用：URL に ?debug-rarity=ATR,SR を付けると順にそのレア度が出る（localhost のみ） */
 export function debugQueue(): Rarity[] {
 	if (typeof location === 'undefined') return [];
 	if (!/^(localhost|127\.0\.0\.1)$/.test(location.hostname)) return [];

@@ -70,7 +70,7 @@
 		sfx.tap();
 		vibrate(15);
 		let apps = n === 1 ? [drawOne(groups)] : drawTen(groups);
-		// 確認用（localhost で ?debug-rarity=LR,SR）
+		// 確認用（localhost で ?debug-rarity=ATR,SR）
 		apps = apps.map((a) => {
 			const r = dbg.shift() as keyof Groups | undefined;
 			return r && groups![r].length ? groups![r][Math.floor(Math.random() * groups![r].length)] : a;

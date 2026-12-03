@@ -54,7 +54,7 @@
 			{#if isNew}<span class="new">NEW</span>{/if}
 			{#if count > 1}<span class="count">×{count}</span>{/if}
 			{#if fav}<span class="fav" aria-label={t('fav')}><Heart size="70%" fill="currentColor" strokeWidth={0} /></span>{/if}
-			{#if !sil && (app.rarity === 'SR' || app.rarity === 'SSR' || app.rarity === 'UR' || app.rarity === 'LR')}<span
+			{#if !sil && (app.rarity === 'SR' || app.rarity === 'SSR' || app.rarity === 'UR' || app.rarity === 'ATR')}<span
 					class="holo"
 				></span>{/if}
 		</span>
@@ -120,7 +120,7 @@
 		border-image: linear-gradient(135deg, #ff7ab6, #ffb86b, #fff27a, #7dffb1, #6bd5ff, #b78bff) 1;
 		border-radius: 0;
 	}
-	.r-LR .front {
+	.r-ATR .front {
 		border-image: linear-gradient(135deg, #fff, #ffd6f0, #d6f3ff, #fff7c4, #fff) 1;
 		border-radius: 0;
 		box-shadow:
@@ -172,7 +172,7 @@
 		padding: 0.5cqw 4cqw;
 		border-radius: 99px;
 	}
-	.r-LR .badge {
+	.r-ATR .badge {
 		background: #1a1f33;
 		color: #ffe9a8;
 	}
@@ -287,7 +287,7 @@
 	}
 	.r-SSR.glow .back,
 	.r-UR.glow .back,
-	.r-LR.glow .back {
+	.r-ATR.glow .back {
 		box-shadow:
 			0 0 18cqw 6cqw var(--rc),
 			0 0 4cqw 1cqw #fff,

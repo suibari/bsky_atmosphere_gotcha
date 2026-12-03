@@ -27,7 +27,7 @@
 		onagain: (n: number) => void;
 	} = $props();
 
-	// レア度（0=N〜5=LR）ごとの演出
+	// レア度（0=N〜5=ATR）ごとの演出
 	// dur=溜め（秒） promo=光の色が何段下から上がるか focus=暗転と集中線 peak=頂点で止まる ms
 	// text=レア度の大文字を見せる ms stop=出た瞬間に止める ms shake=画面の揺れ px confetti=紙吹雪の数
 	const JUICE = [
@@ -481,7 +481,7 @@
 		animation: stamp 0.35s cubic-bezier(0.2, 1.6, 0.4, 1) both;
 	}
 	.bigtext.r-UR,
-	.bigtext.r-LR {
+	.bigtext.r-ATR {
 		background: linear-gradient(90deg, #ff7ab6, #ffd25a, #7dffb1, #6bd5ff, #b78bff);
 		-webkit-background-clip: text;
 		background-clip: text;

@@ -1,6 +1,6 @@
 // カタログ（scripts/build-catalog.ts が作る static/data/apps.json）の型と読み込み
 
-export type Rarity = 'LR' | 'UR' | 'SSR' | 'SR' | 'R' | 'N';
+export type Rarity = 'ATR' | 'UR' | 'SSR' | 'SR' | 'R' | 'N';
 
 export interface App {
 	id: string;
@@ -32,7 +32,7 @@ export interface Catalog {
 }
 
 /** 大物から順 */
-export const RARITIES: Rarity[] = ['LR', 'UR', 'SSR', 'SR', 'R', 'N'];
+export const RARITIES: Rarity[] = ['ATR', 'UR', 'SSR', 'SR', 'R', 'N'];
 
 /**
  * レア度ごとの設定
@@ -40,7 +40,7 @@ export const RARITIES: Rarity[] = ['LR', 'UR', 'SSR', 'SR', 'R', 'N'];
  * カタログにいないレア度は外して割り直す。
  */
 export const RARITY_CONF: Record<Rarity, { rate: number; color: string; label: string }> = {
-	LR: { rate: 0.6, color: '#fff4c9', label: 'LR' },
+	ATR: { rate: 0.6, color: '#fff4c9', label: 'ATR' },
 	UR: { rate: 2.4, color: '#ff6b7f', label: 'UR' },
 	SSR: { rate: 7, color: '#ffc542', label: 'SSR' },
 	SR: { rate: 15, color: '#3ed69a', label: 'SR' },
@@ -49,7 +49,7 @@ export const RARITY_CONF: Record<Rarity, { rate: number; color: string; label: s
 };
 
 export const rarityIndex = (r: Rarity) => RARITIES.indexOf(r);
-/** 0（N）〜5（LR）。数字が大きいほどレア */
+/** 0（N）〜5（ATR）。数字が大きいほどレア */
 export const rarityLevel = (r: Rarity) => RARITIES.length - 1 - RARITIES.indexOf(r);
 
 let cache: Promise<Catalog> | null = null;

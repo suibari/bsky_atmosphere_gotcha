@@ -3,7 +3,7 @@
 ATmosphere（AT Protocol）のアプリがカードになって出てくるガチャ。すばらしいアプリとの出会いを増やすための非公式ファンサイト。
 
 - 何回でも無料で引ける（1回 / 10連。10連は最後の1枚 SR 以上）
-- 利用者数が多いアプリほどレア（N / R / SR / SSR / UR / LR）
+- 利用者数が多いアプリほどレア（N / R / SR / SSR / UR / ATR＝ATmosphere Rare）
 - カード図鑑・検索・お気に入り・引いた履歴・記録の引き継ぎ
 - 効果音（WebAudio で合成）・振動・3D カード・ホロ演出
 - 日本語 / English
@@ -23,8 +23,8 @@ ATmosphere（AT Protocol）のアプリがカードになって出てくるガ�
 同じアプリはホスト名（tangled.org/… のような他アプリ配下のパスは除く）か名前でまとめる。
 利用者数を数える NSID 接頭辞は、Courier の `collectionPrefix`・app.profile の `lexicons.produces`・ドメインを逆にしたもの（`plyr.fm` → `fm.plyr`）の候補から最大のものを使う。ドメインの持ち主がいる接頭辞（`app.bsky` は bsky.app）は他のアプリには数えない。
 
-レアリティの境目（直近90日の推定利用者数）: LR ≥ 4,000 / UR ≥ 1,000 / SSR ≥ 200 / SR ≥ 30 / R ≥ 3 / N。
-排出率は `src/lib/data.ts` の `RARITY_CONF`（LR 0.6% / UR 2.4% / SSR 7% / SR 15% / R 30% / N 45%）。
+レアリティの境目（直近90日の推定利用者数）: ATR ≥ 4,000 / UR ≥ 1,000 / SSR ≥ 200 / SR ≥ 30 / R ≥ 3 / N。
+排出率は `src/lib/data.ts` の `RARITY_CONF`（ATR 0.6% / UR 2.4% / SSR 7% / SR 15% / R 30% / N 45%）。
 
 ## 開発
 
@@ -35,7 +35,7 @@ node scripts/og/render.mjs   # OGP 画像 static/og.png を作り直す（playwr
 npm run dev
 ```
 
-確認用: localhost で `?debug-rarity=LR,SR` を付けると、その順にレア度が出る。
+確認用: localhost で `?debug-rarity=ATR,SR` を付けると、その順にレア度が出る。
 
 ## デプロイ（Cloudflare）
 

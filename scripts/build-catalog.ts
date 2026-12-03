@@ -431,7 +431,7 @@ async function prefixUsers(prefix: string): Promise<number> {
 // ---------- レアリティ ----------
 // 直近 90 日の利用者数（UFOs の dids_estimate）の下限。上から順に判定する。
 export const RARITY = [
-	{ key: 'LR', min: 4_000 },
+	{ key: 'ATR', min: 4_000 },
 	{ key: 'UR', min: 1_000 },
 	{ key: 'SSR', min: 200 },
 	{ key: 'SR', min: 30 },

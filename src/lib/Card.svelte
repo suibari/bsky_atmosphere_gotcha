@@ -156,7 +156,7 @@
 		background-size: 200% 200%;
 		background-position: var(--pos) var(--pos);
 	}
-	.r-LR {
+	.r-ATR {
 		background:
 			conic-gradient(from var(--spin, 0deg) at 50% 50%, #fff, #ffd6f0, #d6f3ff, #fff7c4, #e0ffe9, #fff),
 			#fff;
@@ -175,7 +175,7 @@
 			--spin: 360deg;
 		}
 	}
-	.card.sway.r-LR {
+	.card.sway.r-ATR {
 		animation:
 			sway 6s ease-in-out infinite,
 			spin 4s linear infinite;
@@ -193,7 +193,7 @@
 		color: #1a1f33;
 		font-family: 'Zen Kaku Gothic New', sans-serif;
 	}
-	.r-LR .face {
+	.r-ATR .face {
 		background: linear-gradient(170deg, #fffdf5, #fff8fc 50%, #f5fbff);
 	}
 	.band {
@@ -227,7 +227,7 @@
 	.r-UR .badge {
 		background: #d9435a;
 	}
-	.r-LR .badge {
+	.r-ATR .badge {
 		background: #0b0d14;
 		color: #fff1c4;
 	}
@@ -401,7 +401,7 @@
 	}
 	@media (prefers-reduced-motion: reduce) {
 		.card.sway,
-		.r-LR,
+		.r-ATR,
 		.sparkle {
 			animation: none;
 		}

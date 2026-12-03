@@ -117,7 +117,7 @@ export const sfx = {
 		noise(0, 0.05, { vol: 0.2, type: 'bandpass', freq: 3500, q: 2 });
 		tone(midi(88), 0, 0.04, { type: 'square', vol: 0.03 });
 	},
-	/** カードが出た瞬間。レア度（0=N〜5=LR）で変わる */
+	/** カードが出た瞬間。レア度（0=N〜5=ATR）で変わる */
 	reveal(level: number) {
 		const chords = [
 			[72],
@@ -177,5 +177,5 @@ export function vibrate(pattern: number | number[]) {
 	}
 }
 
-/** レア度ごとの振動（0=N〜5=LR） */
+/** レア度ごとの振動（0=N〜5=ATR） */
 export const REVEAL_VIB: number[][] = [[10], [18], [25, 40, 25], [40, 50, 60], [60, 40, 60, 40, 120], [80, 50, 80, 50, 80, 50, 200]];
