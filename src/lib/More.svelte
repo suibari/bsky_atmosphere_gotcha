@@ -1,0 +1,348 @@
+<script lang="ts">
+	// その他：設定・履歴・記録の引き継ぎ・このサイトについて
+	import AppIcon from './AppIcon.svelte';
+	import { RARITY_CONF, type App, type Catalog } from './data';
+	import { i18n, setLocale, t } from './i18n.svelte';
+	import { exportCode, importCode, persistSettings, resetSave, save, settings } from './save.svelte';
+	import { sfx, vibrate } from './sound';
+
+	let { catalog, byId, onopen }: { catalog: Catalog; byId: Map<string, App>; onopen: (a: App) => void } = $props();
+
+	let code = $state('');
+	let msg = $state('');
+	let confirmReset = $state(false);
+
+	$effect(() => {
+		void settings.sound;
+		void settings.vibrate;
+		void settings.volume;
+		void settings.fx;
+		persistSettings();
+	});
+
+	async function copy() {
+		const c = exportCode();
+		try {
+			await navigator.clipboard.writeText(c);
+			msg = t('copied');
+		} catch {
+			code = c;
+		}
+		sfx.tap();
+	}
+	function load() {
+		msg = importCode(code) ? t('loadOk') : t('loadNg');
+		if (msg === t('loadOk')) code = '';
+		sfx.tap();
+	}
+	const history = $derived(save.history.slice(0, 60).map((h) => ({ ...h, app: byId.get(h.id) })).filter((h) => h.app));
+	const dateFmt = $derived(new Intl.DateTimeFormat(i18n.locale === 'ja' ? 'ja-JP' : 'en-US', { dateStyle: 'medium', timeStyle: 'short' }));
+</script>
+
+<section class="more">
+	<div class="panel">
+		<h2>{t('settings')}</h2>
+		<label class="row">
+			<span>{t('language')}</span>
+			<span class="seg">
+				<button type="button" class:on={i18n.locale === 'ja'} onclick={() => setLocale('ja')}>日本語</button>
+				<button type="button" class:on={i18n.locale === 'en'} onclick={() => setLocale('en')}>English</button>
+			</span>
+		</label>
+		<label class="row">
+			<span>{t('sound')}</span>
+			<input type="checkbox" class="sw" bind:checked={settings.sound} onchange={() => sfx.tap()} />
+		</label>
+		<label class="row" class:dim={!settings.sound}>
+			<span>{t('volume')}</span>
+			<input type="range" min="0" max="1" step="0.05" bind:value={settings.volume} onchange={() => sfx.reveal(1)} disabled={!settings.sound} />
+		</label>
+		<label class="row">
+			<span>{t('vibrate')} <small>{t('vibrateNote')}</small></span>
+			<input type="checkbox" class="sw" bind:checked={settings.vibrate} onchange={() => vibrate([20, 40, 20])} />
+		</label>
+		<div class="row">
+			<span>{t('fx')}</span>
+			<span class="seg">
+				<button type="button" class:on={settings.fx === 'all'} onclick={() => (settings.fx = 'all')}>{t('fxAll')}</button>
+				<button type="button" class:on={settings.fx === 'rare'} onclick={() => (settings.fx = 'rare')}>{t('fxRare')}</button>
+				<button type="button" class:on={settings.fx === 'skip'} onclick={() => (settings.fx = 'skip')}>{t('fxSkip')}</button>
+			</span>
+		</div>
+	</div>
+
+	<div class="panel">
+		<h2>{t('history')}</h2>
+		{#if history.length}
+			<ul class="hist">
+				{#each history as h, i (i)}
+					<li>
+						<button type="button" onclick={() => onopen(h.app!)}>
+							<span class="hi"><AppIcon app={h.app!} /></span>
+							<b class="rb" style:color={RARITY_CONF[h.app!.rarity].color}>{h.app!.rarity}</b>
+							<span class="hn">{h.app!.name}</span>
+							{#if h.n}<span class="nw">NEW</span>{/if}
+							<time>{dateFmt.format(h.t)}</time>
+						</button>
+					</li>
+				{/each}
+			</ul>
+		{:else}
+			<p class="sub">{t('historyEmpty')}</p>
+		{/if}
+	</div>
+
+	<div class="panel">
+		<h2>{t('transfer')}</h2>
+		<p class="sub">{t('transferNote')}</p>
+		<div class="tr">
+			<button type="button" class="btn" onclick={copy}>{t('copy')}</button>
+			<input type="text" bind:value={code} placeholder="eyJ2Ijox…" aria-label={t('transfer')} />
+			<button type="button" class="btn" onclick={load} disabled={!code.trim()}>{t('load')}</button>
+		</div>
+		{#if msg}<p class="msg">{msg}</p>{/if}
+		<div class="reset">
+			{#if confirmReset}
+				<button
+					type="button"
+					class="btn danger"
+					onclick={() => {
+						resetSave();
+						confirmReset = false;
+						sfx.tap();
+					}}>{t('resetConfirm')}</button
+				>
+				<button type="button" class="btn" onclick={() => (confirmReset = false)}>{t('close')}</button>
+			{:else}
+				<button type="button" class="btn ghost" onclick={() => (confirmReset = true)}>{t('reset')}</button>
+			{/if}
+		</div>
+	</div>
+
+	<div class="panel">
+		<h2>{t('about')}</h2>
+		<p class="body">{t('aboutBody')}</p>
+		<h3>{t('dataSources')}</h3>
+		<ul class="src">
+			<li><a href="https://atstore.fyi" target="_blank" rel="noopener">ATStore</a></li>
+			<li>
+				<a href="https://discourse.atmosphere.community/t/a-community-app-lexicon/656" target="_blank" rel="noopener"
+					>community.lexicon.app.profile</a
+				>
+			</li>
+			<li><a href="https://courier.social" target="_blank" rel="noopener">Courier — ATmosphere App Catalog</a></li>
+			<li><a href="https://ufos.microcosm.blue" target="_blank" rel="noopener">UFOs (microcosm)</a></li>
+		</ul>
+		<p class="sub">{t('updated')}: {dateFmt.format(new Date(catalog.generatedAt))} · {catalog.apps.length} apps</p>
+	</div>
+</section>
+
+<style>
+	.more {
+		display: flex;
+		flex-direction: column;
+		gap: 14px;
+	}
+	.panel {
+		background: rgb(255 255 255 / 0.06);
+		border: 1px solid rgb(255 255 255 / 0.08);
+		border-radius: 18px;
+		padding: 16px;
+	}
+	h2 {
+		margin: 0 0 10px;
+		font-size: 17px;
+	}
+	h3 {
+		font-size: 14px;
+		margin: 14px 0 6px;
+	}
+	.row {
+		display: flex;
+		align-items: center;
+		justify-content: space-between;
+		gap: 12px;
+		padding: 10px 0;
+		border-top: 1px solid rgb(255 255 255 / 0.06);
+		font-weight: 700;
+	}
+	.row small {
+		color: var(--sub);
+		font-weight: 500;
+		font-size: 11px;
+		margin-left: 4px;
+	}
+	.row.dim {
+		opacity: 0.5;
+	}
+	.seg {
+		display: inline-flex;
+		background: rgb(255 255 255 / 0.07);
+		border-radius: 10px;
+		padding: 3px;
+		flex-wrap: wrap;
+	}
+	.seg button {
+		all: unset;
+		cursor: pointer;
+		padding: 6px 10px;
+		border-radius: 8px;
+		font-size: 13px;
+		color: var(--sub);
+	}
+	.seg button.on {
+		background: #fff;
+		color: #141a33;
+	}
+	.sw {
+		appearance: none;
+		width: 46px;
+		height: 26px;
+		border-radius: 99px;
+		background: rgb(255 255 255 / 0.15);
+		position: relative;
+		cursor: pointer;
+		transition: background 0.2s;
+		flex: none;
+	}
+	.sw::after {
+		content: '';
+		position: absolute;
+		top: 3px;
+		left: 3px;
+		width: 20px;
+		height: 20px;
+		border-radius: 50%;
+		background: #fff;
+		transition: transform 0.2s;
+	}
+	.sw:checked {
+		background: #3fa9ff;
+	}
+	.sw:checked::after {
+		transform: translateX(20px);
+	}
+	input[type='range'] {
+		width: 50%;
+		accent-color: #3fa9ff;
+	}
+	.sub {
+		color: var(--sub);
+		font-size: 13px;
+		margin: 6px 0;
+	}
+	.body {
+		line-height: 1.7;
+		font-size: 14px;
+		margin: 0;
+	}
+	.hist {
+		list-style: none;
+		margin: 0;
+		padding: 0;
+		max-height: 340px;
+		overflow-y: auto;
+	}
+	.hist button {
+		all: unset;
+		box-sizing: border-box;
+		cursor: pointer;
+		display: flex;
+		align-items: center;
+		gap: 10px;
+		width: 100%;
+		padding: 6px 4px;
+		border-bottom: 1px solid rgb(255 255 255 / 0.05);
+	}
+	.hi {
+		width: 30px;
+		height: 30px;
+		border-radius: 8px;
+		overflow: hidden;
+		flex: none;
+		font-size: 7px;
+	}
+	.rb {
+		font-family: 'Dela Gothic One', sans-serif;
+		font-weight: 400;
+		width: 34px;
+		font-size: 13px;
+	}
+	.hn {
+		flex: 1;
+		min-width: 0;
+		overflow: hidden;
+		text-overflow: ellipsis;
+		white-space: nowrap;
+		font-weight: 700;
+	}
+	.nw {
+		font-family: 'Dela Gothic One', sans-serif;
+		font-size: 11px;
+		background: #ff3d5a;
+		color: #fff;
+		padding: 0 6px;
+		border-radius: 6px;
+	}
+	time {
+		font-size: 11px;
+		color: var(--sub);
+		flex: none;
+	}
+	.tr {
+		display: flex;
+		gap: 8px;
+		flex-wrap: wrap;
+	}
+	.tr input {
+		flex: 1 1 140px;
+		min-width: 0;
+		font: inherit;
+		font-size: 13px;
+		color: #fff;
+		background: rgb(255 255 255 / 0.07);
+		border: 1px solid rgb(255 255 255 / 0.12);
+		border-radius: 10px;
+		padding: 8px 10px;
+	}
+	.btn {
+		all: unset;
+		cursor: pointer;
+		padding: 8px 14px;
+		border-radius: 10px;
+		background: rgb(255 255 255 / 0.12);
+		font-weight: 700;
+		font-size: 13px;
+	}
+	.btn:disabled {
+		opacity: 0.4;
+		cursor: default;
+	}
+	.btn.ghost {
+		background: transparent;
+		color: var(--sub);
+		text-decoration: underline;
+	}
+	.btn.danger {
+		background: #e03a52;
+	}
+	.msg {
+		font-size: 13px;
+		color: #7dffb1;
+		margin: 8px 0 0;
+	}
+	.reset {
+		margin-top: 12px;
+		display: flex;
+		gap: 8px;
+	}
+	.src {
+		margin: 0;
+		padding-left: 18px;
+		font-size: 14px;
+		line-height: 1.8;
+	}
+	a {
+		color: #9fd3ff;
+	}
+</style>

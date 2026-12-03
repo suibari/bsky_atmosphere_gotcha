@@ -1,0 +1,573 @@
+/**
+ * アプリカタログを作るスクリプト（ビルド時・定期実行用）
+ *
+ * 3 つの情報源を集めて 1 つの static/data/apps.json にまとめる。
+ *   1. Courier のアプリカタログ（https://courier.social/app_catalog.json）
+ *   2. community.lexicon.app.profile レコード（アプリ自身が書く自己紹介）
+ *   3. ATStore の fyi.atstore.listing.detail レコード
+ * 利用者数は UFOs API（https://ufos-api.microcosm.blue）の dids_estimate を使い、レアリティを決める。
+ *
+ * 中央サーバー・DB は持たない。GitHub Actions などで定期的にこのスクリプトを回し、
+ * 生成された JSON を静的ファイルとして配信する。
+ */
+import { writeFile, mkdir, readFile } from 'node:fs/promises';
+import { dirname, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
+const OUT = resolve(ROOT, 'static/data/apps.json');
+
+const RELAY = 'https://relay1.us-east.bsky.network';
+const UFOS = 'https://ufos-api.microcosm.blue';
+const COURIER = 'https://courier.social/app_catalog.json';
+const BSKY_PUBLIC = 'https://public.api.bsky.app';
+const UA = 'atmosphere-gotcha-catalog/0.1';
+
+// ---------- 型 ----------
+
+type Source = 'courier' | 'profile' | 'atstore';
+
+interface RawApp {
+	source: Source;
+	name: string;
+	description?: string;
+	url?: string;
+	icon?: string;
+	banner?: string;
+	category?: string;
+	tags?: string[];
+	prefixes: string[]; // 利用者数を数える NSID の接頭辞の候補
+	devDid?: string; // アプリ／開発者のアカウント
+	links?: { label: string; url: string }[];
+	alternativeFor?: string;
+	createdAt?: string;
+}
+
+export interface CatalogApp {
+	id: string;
+	no: number;
+	name: string;
+	description: string;
+	url: string | null;
+	host: string | null;
+	icon: string | null;
+	banner: string | null;
+	category: string | null;
+	tags: string[];
+	prefix: string | null;
+	users: number;
+	rarity: string;
+	devDid: string | null;
+	devHandle: string | null;
+	links: { label: string; url: string }[];
+	sources: Source[];
+	alternativeFor: string | null;
+}
+
+// ---------- 小道具 ----------
+
+async function getJson<T>(url: string, tries = 3): Promise<T | null> {
+	for (let i = 0; i < tries; i++) {
+		try {
+			const res = await fetch(url, {
+				headers: { 'user-agent': UA, accept: 'application/json' },
+				signal: AbortSignal.timeout(20000)
+			});
+			if (res.status === 404 || res.status === 400) return null;
+			if (!res.ok) throw new Error(`${res.status}`);
+			return (await res.json()) as T;
+		} catch (e) {
+			if (i === tries - 1) {
+				console.warn(`  ! fetch failed: ${url} (${(e as Error).message})`);
+				return null;
+			}
+			await new Promise((r) => setTimeout(r, 800 * (i + 1)));
+		}
+	}
+	return null;
+}
+
+async function pool<T, R>(items: T[], n: number, fn: (t: T) => Promise<R>): Promise<R[]> {
+	const out: R[] = new Array(items.length);
+	let idx = 0;
+	await Promise.all(
+		Array.from({ length: Math.min(n, items.length) }, async () => {
+			while (idx < items.length) {
+				const i = idx++;
+				out[i] = await fn(items[i]);
+			}
+		})
+	);
+	return out;
+}
+
+function normHost(url?: string): string | null {
+	if (!url) return null;
+	try {
+		const u = new URL(url.trim());
+		if (!/^https?:$/.test(u.protocol)) return null;
+		return u.hostname.toLowerCase().replace(/^www\./, '');
+	} catch {
+		return null;
+	}
+}
+
+function cleanUrl(url?: string): string | undefined {
+	if (!url) return undefined;
+	try {
+		const u = new URL(url.trim());
+		if (!/^https?:$/.test(u.protocol)) return undefined;
+		return u.toString();
+	} catch {
+		return undefined;
+	}
+}
+
+/** ドメインを逆にした NSID 接頭辞の候補（plyr.fm → fm.plyr、app.foo.com → com.foo.app と com.foo） */
+function prefixesFromHost(host: string | null): string[] {
+	if (!host) return [];
+	const parts = host.split('.').filter(Boolean).reverse();
+	if (parts.length < 2) return [];
+	const out = [parts.join('.')];
+	if (parts.length > 2) out.push(parts.slice(0, 2).join('.'));
+	return out.map((p) => p.replace(/[^a-zA-Z0-9.-]/g, ''));
+}
+
+/** みんなで共有している名前空間。ここだけで数えるとそのアプリの利用者数にならない */
+const SHARED_NS = [
+	'app.bsky',
+	'chat.bsky',
+	'com.atproto',
+	'community.lexicon',
+	'site.standard',
+	'tools.ozone',
+	'blue.moji',
+	'social.psky',
+	'fyi.unravel'
+];
+const isShared = (p: string) => SHARED_NS.some((s) => p === s || p.startsWith(s + '.'));
+
+/** NSID から接頭辞（authority の部分＝最後の名前を除いた最初の 2 段）を取る */
+function nsidAuthority(nsid: string): string | null {
+	const parts = nsid.split('.');
+	if (parts.length < 3) return null;
+	return parts.slice(0, 2).join('.');
+}
+
+function blobUrl(did: string, blob: unknown, kind: 'avatar' | 'banner' = 'avatar'): string | undefined {
+	const b = blob as { ref?: { $link?: string }; cid?: string; mimeType?: string } | undefined;
+	const cid = b?.ref?.$link ?? b?.cid;
+	if (!cid) return undefined;
+	return `https://cdn.bsky.app/img/${kind === 'avatar' ? 'avatar' : 'feed_fullsize'}/plain/${did}/${cid}@jpeg`;
+}
+
+// ---------- DID → PDS ----------
+
+const pdsCache = new Map<string, string | null>();
+async function resolvePds(did: string): Promise<string | null> {
+	if (pdsCache.has(did)) return pdsCache.get(did)!;
+	let doc: { service?: { id: string; serviceEndpoint: string }[] } | null = null;
+	if (did.startsWith('did:plc:')) doc = await getJson(`https://plc.directory/${did}`);
+	else if (did.startsWith('did:web:'))
+		doc = await getJson(`https://${did.slice(8).replace(/:/g, '/')}/.well-known/did.json`);
+	const svc = doc?.service?.find((s) => s.id === '#atproto_pds' || s.id.endsWith('#atproto_pds'));
+	const ep = svc?.serviceEndpoint ?? null;
+	pdsCache.set(did, ep);
+	return ep;
+}
+
+async function listReposByCollection(collection: string): Promise<string[]> {
+	const dids: string[] = [];
+	let cursor: string | undefined;
+	do {
+		const q = new URLSearchParams({ collection, limit: '1000' });
+		if (cursor) q.set('cursor', cursor);
+		const res = await getJson<{ repos: { did: string }[]; cursor?: string }>(
+			`${RELAY}/xrpc/com.atproto.sync.listReposByCollection?${q}`
+		);
+		if (!res) break;
+		dids.push(...res.repos.map((r) => r.did));
+		cursor = res.repos.length ? res.cursor : undefined;
+	} while (cursor);
+	return [...new Set(dids)];
+}
+
+interface RepoRecord {
+	uri: string;
+	value: Record<string, unknown>;
+}
+
+async function listRecords(did: string, collection: string): Promise<RepoRecord[]> {
+	const pds = await resolvePds(did);
+	if (!pds) return [];
+	const out: RepoRecord[] = [];
+	let cursor: string | undefined;
+	do {
+		const q = new URLSearchParams({ repo: did, collection, limit: '100' });
+		if (cursor) q.set('cursor', cursor);
+		const res = await getJson<{ records: RepoRecord[]; cursor?: string }>(
+			`${pds.replace(/\/$/, '')}/xrpc/com.atproto.repo.listRecords?${q}`
+		);
+		if (!res) break;
+		out.push(...res.records);
+		cursor = res.records.length === 100 ? res.cursor : undefined;
+	} while (cursor);
+	return out;
+}
+
+// ---------- 1. Courier ----------
+
+interface CourierApp {
+	collectionPrefix: string;
+	appName: string;
+	appUrl: string;
+	category: string;
+	description: string;
+	faviconUrl: string;
+	alternativeFor?: string;
+}
+
+async function fromCourier(): Promise<RawApp[]> {
+	const list = await getJson<CourierApp[]>(COURIER);
+	if (!list) return [];
+	return list
+		.filter((a) => a.appName && a.appName.trim())
+		.map((a) => ({
+			source: 'courier' as const,
+			name: a.appName.trim(),
+			description: a.description?.trim(),
+			url: cleanUrl(a.appUrl),
+			icon: cleanUrl(a.faviconUrl),
+			category: a.category || undefined,
+			prefixes: a.collectionPrefix ? [a.collectionPrefix] : [],
+			alternativeFor: a.alternativeFor
+		}));
+}
+
+// ---------- 2. community.lexicon.app.profile ----------
+
+const ROLE_LABEL: Record<string, string> = {
+	linkRoleWebsite: 'Website',
+	linkRoleAppStore: 'App Store',
+	linkRolePlayStore: 'Google Play',
+	linkRoleSourceCode: 'Source',
+	linkRoleSupport: 'Support',
+	linkRoleDocs: 'Docs',
+	linkRolePrivacy: 'Privacy',
+	linkRoleTerms: 'Terms'
+};
+
+async function fromProfiles(): Promise<RawApp[]> {
+	const col = 'community.lexicon.app.profile';
+	const dids = await listReposByCollection(col);
+	console.log(`  app.profile repos: ${dids.length}`);
+	const lists = await pool(dids, 8, async (did) => {
+		const recs = await listRecords(did, col);
+		return recs.map((r) => ({ did, v: r.value }));
+	});
+	const out: RawApp[] = [];
+	for (const { did, v } of lists.flat()) {
+		const name = typeof v.name === 'string' ? v.name.trim() : '';
+		if (!name) continue;
+		const images = (v.images as { image: unknown; purpose?: string }[] | undefined) ?? [];
+		const iconImg = images.find((i) => i.purpose?.endsWith('#purposeIcon'));
+		const heroImg = images.find((i) => i.purpose?.endsWith('#purposeHero'));
+		const links = ((v.links as { label?: string; uri?: string; role?: string }[] | undefined) ?? [])
+			.map((l) => {
+				const role = l.role?.split('#')[1] ?? '';
+				return { label: (l.label || ROLE_LABEL[role] || 'Link').trim(), url: cleanUrl(l.uri) ?? '', role };
+			})
+			.filter((l) => l.url);
+		const website = links.find((l) => l.role === 'linkRoleWebsite') ?? links[0];
+		const lex = v.lexicons as { produces?: string[]; consumes?: string[] } | undefined;
+		const produced = (lex?.produces ?? [])
+			.map(nsidAuthority)
+			.filter((p): p is string => !!p && !isShared(p));
+		out.push({
+			source: 'profile',
+			name,
+			description: typeof v.description === 'string' ? v.description.trim() : undefined,
+			url: website?.url,
+			icon: iconImg ? blobUrl(did, iconImg.image) : undefined,
+			banner: heroImg ? blobUrl(did, heroImg.image, 'banner') : undefined,
+			tags: Array.isArray(v.tags) ? (v.tags as string[]).slice(0, 6) : undefined,
+			prefixes: [...new Set(produced)],
+			devDid: did,
+			links: links.map(({ label, url }) => ({ label, url })),
+			createdAt: typeof v.createdAt === 'string' ? v.createdAt : undefined
+		});
+	}
+	return out;
+}
+
+// ---------- 3. ATStore ----------
+
+const JUNK = /\b(test(ing)?\d*|my app|asdf|example|lorem|dummy|todo)\b/i;
+
+async function fromAtstore(): Promise<RawApp[]> {
+	const col = 'fyi.atstore.listing.detail';
+	const dids = await listReposByCollection(col);
+	console.log(`  atstore repos: ${dids.length}`);
+	const lists = await pool(dids, 8, async (did) => {
+		const recs = await listRecords(did, col);
+		return recs.map((r) => ({ did, uri: r.uri, v: r.value }));
+	});
+	const all = lists.flat();
+	// 別のリポジトリへ移った（claim された）元のレコードは捨てる
+	const migrated = new Set(all.map((r) => r.v.migratedFromAtUri).filter(Boolean) as string[]);
+	const out: RawApp[] = [];
+	for (const { did, uri, v } of all) {
+		if (migrated.has(uri)) continue;
+		const name = typeof v.name === 'string' ? v.name.trim() : '';
+		const tagline = typeof v.tagline === 'string' ? v.tagline.trim() : '';
+		const url = cleanUrl(v.externalUrl as string);
+		const host = normHost(url);
+		if (!name || !v.icon) continue;
+		if (JUNK.test(name) || /^test/i.test(tagline)) continue;
+		if (!host || /(^|\.)example\.(com|org)$|localhost|127\.0\.0\.1/.test(host)) continue;
+		const desc = typeof v.description === 'string' ? v.description.trim() : '';
+		const cat = Array.isArray(v.categorySlug) ? String(v.categorySlug[0] ?? '') : '';
+		out.push({
+			source: 'atstore',
+			name,
+			description: tagline && desc ? `${tagline}\n\n${desc}` : tagline || desc,
+			url,
+			icon: blobUrl(did, v.icon),
+			banner: v.heroImage ? blobUrl(did, v.heroImage, 'banner') : undefined,
+			category: cat.split('/')[0] || undefined,
+			tags: Array.isArray(v.appTags) ? (v.appTags as string[]).slice(0, 6) : undefined,
+			prefixes: [],
+			devDid: typeof v.productAccountDid === 'string' ? v.productAccountDid : undefined,
+			createdAt: typeof v.createdAt === 'string' ? v.createdAt : undefined
+		});
+	}
+	return out;
+}
+
+// ---------- 合体 ----------
+
+const SOURCE_RANK: Record<Source, number> = { profile: 0, atstore: 1, courier: 2 };
+
+function slugify(s: string): string {
+	return (
+		s
+			.toLowerCase()
+			.normalize('NFKD')
+			.replace(/[^a-z0-9]+/g, '-')
+			.replace(/^-+|-+$/g, '')
+			.slice(0, 48) || 'app'
+	);
+}
+
+const nameKeyOf = (n: string) => n.toLowerCase().replace(/[^a-z0-9]/g, '');
+
+/**
+ * そのアプリ自身のホストか。tangled.org/xxx/yyy のように、ほかのアプリと同じホストの下の
+ * パスを URL にしているもの（コードの置き場・ブログの記事など）は「自分のホスト」ではない。
+ */
+function computeOwnHosts(raw: RawApp[]) {
+	const namesByHost = new Map<string, Set<string>>();
+	for (const r of raw) {
+		const h = normHost(r.url);
+		if (!h) continue;
+		if (!namesByHost.has(h)) namesByHost.set(h, new Set());
+		namesByHost.get(h)!.add(nameKeyOf(r.name));
+	}
+	const own = new Map<RawApp, string | null>();
+	for (const r of raw) {
+		const h = normHost(r.url);
+		if (!h) {
+			own.set(r, null);
+			continue;
+		}
+		const path = new URL(r.url!).pathname.replace(/\/+$/, '');
+		const shared = (namesByHost.get(h)?.size ?? 0) > 1;
+		own.set(r, !path || !shared ? h : null);
+	}
+	return own;
+}
+
+function mergeApps(raw: RawApp[], own: Map<RawApp, string | null>) {
+	// 情報源の優先順（自己紹介 > ATStore > Courier）に並べ、自分のホスト名か名前で同じアプリをまとめる
+	raw.sort((a, b) => SOURCE_RANK[a.source] - SOURCE_RANK[b.source]);
+	const groups: RawApp[][] = [];
+	const byHost = new Map<string, RawApp[]>();
+	const byName = new Map<string, RawApp[]>();
+	for (const r of raw) {
+		const host = own.get(r) ?? null;
+		const nameKey = nameKeyOf(r.name);
+		let g = host ? byHost.get(host) : undefined;
+		// 同じ情報源の中で同じホストを名乗る別名のアプリ（Bluesky のクライアント違いなど）は別扱い
+		if (g && !g.some((x) => nameKeyOf(x.name) === nameKey) && g.every((x) => x.source === r.source)) g = undefined;
+		if (!g && nameKey) g = byName.get(nameKey);
+		if (!g) {
+			g = [];
+			groups.push(g);
+		}
+		g.push(r);
+		if (host && !byHost.has(host)) byHost.set(host, g);
+		if (nameKey && !byName.has(nameKey)) byName.set(nameKey, g);
+	}
+	return groups;
+}
+
+// ---------- 利用者数（UFOs） ----------
+
+const usersCache = new Map<string, number>();
+async function prefixUsers(prefix: string): Promise<number> {
+	if (usersCache.has(prefix)) return usersCache.get(prefix)!;
+	const res = await getJson<{ total?: { dids_estimate?: number } }>(
+		`${UFOS}/prefix?prefix=${encodeURIComponent(prefix)}`
+	);
+	const n = res?.total?.dids_estimate ?? 0;
+	usersCache.set(prefix, n);
+	return n;
+}
+
+// ---------- レアリティ ----------
+// 利用者数（UFOs の dids_estimate）の下限。上から順に判定する。
+export const RARITY = [
+	{ key: 'LR', min: 20_000 },
+	{ key: 'UR', min: 3_000 },
+	{ key: 'SSR', min: 500 },
+	{ key: 'SR', min: 100 },
+	{ key: 'R', min: 10 },
+	{ key: 'N', min: 0 }
+];
+const rarityOf = (users: number) => RARITY.find((r) => users >= r.min)!.key;
+
+// ---------- ハンドル ----------
+
+async function resolveHandles(dids: string[]): Promise<Map<string, string>> {
+	const map = new Map<string, string>();
+	const chunks: string[][] = [];
+	for (let i = 0; i < dids.length; i += 25) chunks.push(dids.slice(i, i + 25));
+	await pool(chunks, 4, async (chunk) => {
+		const q = chunk.map((d) => `actors=${encodeURIComponent(d)}`).join('&');
+		const res = await getJson<{ profiles: { did: string; handle: string }[] }>(
+			`${BSKY_PUBLIC}/xrpc/app.bsky.actor.getProfiles?${q}`
+		);
+		for (const p of res?.profiles ?? []) if (p.handle && p.handle !== 'handle.invalid') map.set(p.did, p.handle);
+	});
+	return map;
+}
+
+// ---------- 本体 ----------
+
+async function main() {
+	console.log('Fetching sources...');
+	const [courier, profiles, atstore] = await Promise.all([fromCourier(), fromProfiles(), fromAtstore()]);
+	console.log(`  courier=${courier.length} profile=${profiles.length} atstore=${atstore.length}`);
+
+	const raw = [...profiles, ...atstore, ...courier];
+	const own = computeOwnHosts(raw);
+	const groups = mergeApps(raw, own);
+	console.log(`  merged apps: ${groups.length}`);
+
+	// 利用者数を数える接頭辞を決める
+	const base = groups.map((g) => {
+		const ownHost = g.map((r) => own.get(r)).find(Boolean) ?? null;
+		const host = ownHost ?? g.map((r) => normHost(r.url)).find(Boolean) ?? null;
+		return { g, host, ownHost };
+	});
+	// 接頭辞の持ち主：ドメインを逆にした接頭辞が一致するアプリ（bsky.app → app.bsky）。
+	// 持ち主がいる接頭辞は、ほかのアプリ（サードパーティのクライアント・サブドメインの記事など）には数えない
+	const owners = new Map<string, Set<number>>();
+	base.forEach(({ ownHost }, i) => {
+		const ps = prefixesFromHost(ownHost);
+		if (!ps[0]) return;
+		if (!owners.has(ps[0])) owners.set(ps[0], new Set());
+		owners.get(ps[0])!.add(i);
+	});
+	const plans = base.map(({ g, host, ownHost }, i) => {
+		const explicit = [...new Set(g.flatMap((r) => r.prefixes))];
+		const alt = g.find((r) => r.alternativeFor)?.alternativeFor;
+		const fromHost = prefixesFromHost(ownHost);
+		const cands = [...new Set([...explicit.filter((p) => p !== alt), ...fromHost])].filter((p) => {
+			const o = owners.get(p);
+			if (o) return o.has(i);
+			// 親ドメインの接頭辞（kaku.tokimeki.tech → tech.tokimeki）も、持ち主がいればその人のもの
+			return !isShared(p);
+		});
+		return { g, host, ownHost, cands };
+	});
+	const allPrefixes = [...new Set(plans.flatMap((p) => p.cands))];
+	console.log(`Fetching UFOs stats for ${allPrefixes.length} prefixes...`);
+	await pool(allPrefixes, 6, prefixUsers);
+
+	const devDids = [...new Set(plans.flatMap((p) => p.g.map((r) => r.devDid).filter(Boolean) as string[]))];
+	const handles = await resolveHandles(devDids);
+
+	const apps: Omit<CatalogApp, 'no'>[] = plans.map(({ g, host, ownHost, cands }) => {
+		const pick = <K extends keyof RawApp>(k: K) => g.find((r) => r[k] && (!Array.isArray(r[k]) || (r[k] as unknown[]).length))?.[k];
+		let best: string | null = null;
+		let users = 0;
+		for (const p of cands) {
+			const n = usersCache.get(p) ?? 0;
+			if (n > users) {
+				users = n;
+				best = p;
+			}
+		}
+		const devDid = (pick('devDid') as string | undefined) ?? null;
+		const linkMap = new Map<string, { label: string; url: string }>();
+		for (const r of g) for (const l of r.links ?? []) if (!linkMap.has(l.url)) linkMap.set(l.url, l);
+		const name = pick('name') as string;
+		return {
+			id: slugify(ownHost ? ownHost.replace(/\./g, '-') : name),
+			name,
+			description: ((pick('description') as string | undefined) ?? '').slice(0, 600),
+			url: (pick('url') as string | undefined) ?? null,
+			host,
+			icon: (pick('icon') as string | undefined) ?? null,
+			banner: (pick('banner') as string | undefined) ?? null,
+			category: (pick('category') as string | undefined) ?? null,
+			tags: [...new Set(g.flatMap((r) => r.tags ?? []).map((t) => t.toLowerCase()))].slice(0, 6),
+			prefix: best,
+			users,
+			rarity: rarityOf(users),
+			devDid,
+			devHandle: devDid ? (handles.get(devDid) ?? null) : null,
+			links: [...linkMap.values()].slice(0, 8),
+			sources: [...new Set(g.map((r) => r.source))],
+			alternativeFor: g.find((r) => r.alternativeFor)?.alternativeFor ?? null
+		};
+	});
+
+	// id の重複をなくす
+	const seen = new Map<string, number>();
+	for (const a of apps) {
+		const n = seen.get(a.id) ?? 0;
+		seen.set(a.id, n + 1);
+		if (n) a.id = `${a.id}-${n + 1}`;
+	}
+
+	// 図鑑番号は利用者の多い順（同数なら名前順）
+	apps.sort((a, b) => b.users - a.users || a.name.localeCompare(b.name));
+	const numbered: CatalogApp[] = apps.map((a, i) => ({ no: i + 1, ...a }));
+
+	// 前回のデータがあれば、増えたアプリを記録しておく（NEW 表示用）
+	let prevIds = new Set<string>();
+	try {
+		const prev = JSON.parse(await readFile(OUT, 'utf8')) as { apps: CatalogApp[] };
+		prevIds = new Set(prev.apps.map((a) => a.id));
+	} catch {
+		/* 初回 */
+	}
+	const added = prevIds.size ? numbered.filter((a) => !prevIds.has(a.id)).map((a) => a.id) : [];
+
+	const dist = Object.fromEntries(RARITY.map((r) => [r.key, numbered.filter((a) => a.rarity === r.key).length]));
+	console.log('Rarity distribution:', dist);
+
+	await mkdir(dirname(OUT), { recursive: true });
+	await writeFile(
+		OUT,
+		JSON.stringify({ generatedAt: new Date().toISOString(), rarity: RARITY, added, apps: numbered }) + '\n'
+	);
+	console.log(`Wrote ${numbered.length} apps → ${OUT}`);
+}
+
+main().catch((e) => {
+	console.error(e);
+	process.exit(1);
+});

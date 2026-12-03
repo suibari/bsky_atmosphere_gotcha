@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="ja">
+	<head>
+		<meta charset="utf-8" />
+		<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+		<title>Atmosphere Gotcha!</title>
+		<meta name="description" content="ATmosphere のアプリがカードになって出てくるガチャ。利用者が多いアプリほどレア。何回でも無料。 / A gacha where AT Protocol apps come out as cards." />
+		<meta property="og:type" content="website" />
+		<meta property="og:title" content="Atmosphere Gotcha!" />
+		<meta property="og:description" content="ATmosphere のアプリがカードになって出てくるガチャ。何回でも無料。" />
+		<meta name="twitter:card" content="summary" />
+		<meta name="theme-color" content="#0a0f24" />
+		<link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+		<link rel="preconnect" href="https://fonts.googleapis.com" />
+		<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin="anonymous" />
+		<link
+			rel="stylesheet"
+			href="https://fonts.googleapis.com/css2?family=Dela+Gothic+One&family=Zen+Kaku+Gothic+New:wght@500;700;900&display=swap"
+		/>
+		<link rel="preload" href="/data/apps.json" as="fetch" crossorigin="anonymous" />
+		<script>
+			try {
+				var l = localStorage.getItem('gotcha.locale');
+				document.documentElement.lang =
+					l === 'ja' || l === 'en' ? l : navigator.language.toLowerCase().startsWith('ja') ? 'ja' : 'en';
+			} catch (e) {}
+		</script>
+		%sveltekit.head%
+	</head>
+	<body>
+		<div style="display: contents">%sveltekit.body%</div>
+	</body>
+</html>

@@ -1,0 +1,26 @@
+{
+	"name": "atmosphere-gotcha",
+	"version": "0.1.0",
+	"private": true,
+	"type": "module",
+	"scripts": {
+		"dev": "vite dev",
+		"build": "vite build",
+		"preview": "vite preview",
+		"prepare": "svelte-kit sync || echo ''",
+		"check": "svelte-kit sync && svelte-check --tsconfig ./tsconfig.json",
+		"catalog": "tsx scripts/build-catalog.ts"
+	},
+	"devDependencies": {
+		"@sveltejs/adapter-static": "^4.0.1",
+		"@sveltejs/kit": "^3.4.1",
+		"@sveltejs/vite-plugin-svelte": "^7.3.3",
+		"@types/node": "^26.6.11",
+		"svelte": "^5.60.0",
+		"svelte-check": "^4.7.9",
+		"tsx": "^4.23.15",
+		"typescript": "^6.0.3",
+		"vite": "^8.4.1",
+		"wrangler": "^4.170.0"
+	}
+}
