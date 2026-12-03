@@ -116,7 +116,7 @@
 			sfx.tear();
 			vibrate(25);
 			flash = true;
-			setTimeout(() => (flash = false), 260);
+			setTimeout(() => (flash = false), 400);
 			await sleep(280);
 			if (!alive()) return;
 		}
@@ -494,19 +494,32 @@
 			opacity: 0;
 		}
 	}
+	/* 開封の光：画面全体を真っ白にせず、パックの位置からレア度の色の光を広げる（目に痛くない強さ） */
 	.flash {
 		position: fixed;
 		inset: 0;
-		background: #fff;
 		pointer-events: none;
-		animation: flash 0.28s ease-out forwards;
+		background: radial-gradient(
+			circle at 50% 45%,
+			rgb(255 255 255 / 0.7) 0%,
+			color-mix(in oklab, var(--glow) 45%, transparent) 30%,
+			transparent 70%
+		);
+		animation: flash 0.4s ease-out forwards;
 	}
 	@keyframes flash {
 		from {
-			opacity: 1;
+			opacity: 0.85;
+			transform: scale(0.8);
 		}
 		to {
 			opacity: 0;
+			transform: scale(1.2);
+		}
+	}
+	@media (prefers-reduced-motion: reduce) {
+		.flash {
+			display: none;
 		}
 	}
 	.single {
