@@ -2,7 +2,7 @@
 	// カードの詳細（図鑑・10 連の結果から開く）。アプリのサイト・開発者・共有へ飛べる
 	import Card from './Card.svelte';
 	import MiniCard from './MiniCard.svelte';
-	import { devUrl, formatUsers, type App } from './data';
+	import { devUrl, formatDelta, usersDelta, type App } from './data';
 	import { i18n, t } from './i18n.svelte';
 	import { save, toggleFav } from './save.svelte';
 	import { sfx, vibrate } from './sound';
@@ -31,6 +31,7 @@
 	const owned = $derived(save.owned[app.id]);
 	const fav = $derived(save.fav.includes(app.id));
 	const dev = $derived(devUrl(app));
+	const delta = $derived(usersDelta(app));
 
 	function key(e: KeyboardEvent) {
 		if (e.key === 'Escape') onclose();
@@ -95,7 +96,12 @@
 				{/if}
 				<dl class="meta">
 					<dt>{t('usersLong')}</dt>
-					<dd class="n">{app.users ? formatUsers(app.users, i18n.locale) : t('noUsersData')}</dd>
+					<dd class="n">
+						{app.users ? app.users.toLocaleString(i18n.locale === 'ja' ? 'ja-JP' : 'en-US') : t('noUsersData')}
+						{#if delta !== null}<span class="d" class:up={delta > 0} class:down={delta < 0}
+								>{t('vsYesterday')} {formatDelta(delta, i18n.locale)}</span
+							>{/if}
+					</dd>
 					{#if app.prefix}<dt>{t('lexicon')}</dt>
 						<dd><code>{app.prefix}.*</code></dd>{/if}
 					<dt>{t('sources')}</dt>
@@ -273,6 +279,16 @@
 	code {
 		font-family: var(--mono);
 		font-size: 12px;
+	}
+	.d {
+		margin-left: 8px;
+		color: var(--muted);
+	}
+	.d.up {
+		color: #4cc38a;
+	}
+	.d.down {
+		color: #e5484d;
 	}
 	.silw {
 		width: min(52vw, 200px);

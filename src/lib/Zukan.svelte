@@ -3,14 +3,14 @@
 	import MiniCard from './MiniCard.svelte';
 	import Heart from '@lucide/svelte/icons/heart';
 	import Search from '@lucide/svelte/icons/search';
-	import { RARITIES, RARITY_CONF, type App, type Rarity } from './data';
+	import { RARITIES, RARITY_CONF, usersDelta, type App, type Rarity } from './data';
 	import { t } from './i18n.svelte';
 	import { save } from './save.svelte';
 	import { sfx } from './sound';
 
 	let { apps, onopen }: { apps: App[]; onopen: (a: App, revealed: boolean) => void } = $props();
 
-	type Sort = 'no' | 'users' | 'usersAsc' | 'name' | 'count' | 'new';
+	type Sort = 'no' | 'users' | 'growth' | 'usersAsc' | 'name' | 'count' | 'new';
 	const STATE_KEY = 'gotcha.zukan';
 	function loadState() {
 		try {
@@ -64,6 +64,7 @@
 		const cmp: Record<Sort, (a: App, b: App) => number> = {
 			no: (a, b) => a.no - b.no,
 			users: (a, b) => b.users - a.users || a.no - b.no,
+			growth: (a, b) => (usersDelta(b) ?? -Infinity) - (usersDelta(a) ?? -Infinity) || b.users - a.users,
 			usersAsc: (a, b) => a.users - b.users || b.no - a.no,
 			name: (a, b) => a.name.localeCompare(b.name),
 			count: (a, b) => (save.owned[b.id]?.c ?? 0) - (save.owned[a.id]?.c ?? 0) || a.no - b.no,
@@ -136,6 +137,7 @@
 		<select bind:value={sort} aria-label="sort">
 			<option value="no">{t('sortNo')}</option>
 			<option value="users">{t('sortUsers')}</option>
+			<option value="growth">{t('sortGrowth')}</option>
 			<option value="usersAsc">{t('sortUsersAsc')}</option>
 			<option value="name">{t('sortName')}</option>
 			<option value="count">{t('sortCount')}</option>

@@ -15,6 +15,7 @@ export interface App {
 	tags: string[];
 	prefix: string | null;
 	users: number;
+	usersPrev: number | null; // 前日（前回の更新）の利用者数
 	rarity: Rarity;
 	devDid: string | null;
 	devHandle: string | null;
@@ -25,6 +26,8 @@ export interface App {
 
 export interface Catalog {
 	generatedAt: string;
+	baselineAt?: string | null; // 前日比の基準にした更新の日時
+	nextNo?: number;
 	activeDays?: number;
 	rarity: { key: Rarity; min: number }[];
 	added: string[];
@@ -79,5 +82,19 @@ export function formatUsers(n: number, locale: string): string {
 	}).format(n);
 }
 
-/** 図鑑番号の桁（件数に合わせる） */
-export const padNo = (no: number, total: number) => String(no).padStart(String(total).length, '0');
+/** 図鑑番号（3 桁以上。番号は固定で欠番もあるので、件数ではなく番号そのものの桁で揃える） */
+export const padNo = (no: number, _total?: number) => String(no).padStart(3, '0');
+
+/** 前日比。基準が無ければ null */
+export function usersDelta(app: App): number | null {
+	return app.usersPrev == null ? null : app.users - app.usersPrev;
+}
+
+export function formatDelta(d: number, locale: string): string {
+	if (d === 0) return '±0';
+	const s = new Intl.NumberFormat(locale === 'ja' ? 'ja-JP' : 'en-US', {
+		notation: Math.abs(d) >= 10000 ? 'compact' : 'standard',
+		maximumFractionDigits: 1
+	}).format(Math.abs(d));
+	return (d > 0 ? '+' : '−') + s;
+}

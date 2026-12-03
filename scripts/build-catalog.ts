@@ -56,6 +56,7 @@ export interface CatalogApp {
 	tags: string[];
 	prefix: string | null;
 	users: number;
+	usersPrev: number | null; // 前日（前回の更新）の利用者数。前日比の表示に使う
 	rarity: string;
 	devDid: string | null;
 	devHandle: string | null;
@@ -502,7 +503,7 @@ async function main() {
 	const devDids = [...new Set(plans.flatMap((p) => p.g.map((r) => r.devDid).filter(Boolean) as string[]))];
 	const handles = await resolveHandles(devDids);
 
-	const apps: Omit<CatalogApp, 'no'>[] = plans.map(({ g, host, ownHost, cands }) => {
+	const apps: Omit<CatalogApp, 'no' | 'usersPrev'>[] = plans.map(({ g, host, ownHost, cands }) => {
 		const pick = <K extends keyof RawApp>(k: K) => g.find((r) => r[k] && (!Array.isArray(r[k]) || (r[k] as unknown[]).length))?.[k];
 		// いちばん細かい（段数の多い）接頭辞で、利用者がいるものを使う。
 		// atsumeat.suibari.com なら com.suibari.atsumeat を使い、親の com.suibari（同じ作者の全アプリの合計）は
@@ -538,27 +539,75 @@ async function main() {
 		};
 	});
 
-	// id の重複をなくす
-	const seen = new Map<string, number>();
-	for (const a of apps) {
-		const n = seen.get(a.id) ?? 0;
-		seen.set(a.id, n + 1);
-		if (n) a.id = `${a.id}-${n + 1}`;
-	}
-
-	// 図鑑番号は利用者の多い順（同数なら名前順）
-	apps.sort((a, b) => b.users - a.users || a.name.localeCompare(b.name));
-	const numbered: CatalogApp[] = apps.map((a, i) => ({ no: i + 1, ...a }));
-
-	// 前回のデータがあれば、増えたアプリを記録しておく（NEW 表示用）
-	let prevIds = new Set<string>();
+	// ---- 前回のカタログと突き合わせる ----
+	// 同じアプリなら前回の ID と図鑑番号をそのまま使う（記録が外れない・番号が動かない）。
+	// 新しいアプリは、利用者の多い順に末尾の番号をもらう。消えたアプリの番号は欠番のまま再利用しない
+	let prev: { generatedAt?: string; baselineAt?: string; nextNo?: number; apps: CatalogApp[] } | null = null;
 	try {
-		const prev = JSON.parse(await readFile(OUT, 'utf8')) as { apps: CatalogApp[] };
-		prevIds = new Set(prev.apps.map((a) => a.id));
+		prev = JSON.parse(await readFile(OUT, 'utf8'));
 	} catch {
 		/* 初回 */
 	}
-	const added = prevIds.size ? numbered.filter((a) => !prevIds.has(a.id)).map((a) => a.id) : [];
+	const norm = (x: string | null | undefined) => (x ?? '').toLowerCase().replace(/[^a-z0-9]/g, '');
+	const prevById = new Map<string, CatalogApp>();
+	const prevByHost = new Map<string, CatalogApp>();
+	const prevByName = new Map<string, CatalogApp>();
+	const prevByDev = new Map<string, CatalogApp[]>();
+	for (const p of prev?.apps ?? []) {
+		prevById.set(p.id, p);
+		// tangled.org のように同じホストのアプリが複数あるものは、ホストでは突き合わせない
+		if (p.host && p.id.replace(/-\d+$/, '') === slugify(p.host.replace(/\./g, '-'))) prevByHost.set(p.host, p);
+		if (norm(p.name)) prevByName.set(norm(p.name), p);
+		if (p.devDid) prevByDev.set(p.devDid, [...(prevByDev.get(p.devDid) ?? []), p]);
+	}
+	const used = new Set<string>();
+	const matchPrev = (a: (typeof apps)[number]): CatalogApp | undefined => {
+		const byId = prevById.get(a.id);
+		const byName = prevByName.get(norm(a.name));
+		// 同じホストのアプリが複数ある（atproto.at の Taproot と AT Protocol Explorer など）ので、名前の一致を優先する
+		const cands = [
+			byId && norm(byId.name) === norm(a.name) ? byId : undefined,
+			byName && (!byName.host || !a.host || byName.host === a.host) ? byName : undefined,
+			byId,
+			a.host ? prevByHost.get(a.host) : undefined,
+			byName,
+			// 開発者アカウントが同じで、そのアカウントのアプリが 1 つだけ（ドメインと名前の両方が変わった場合）
+			a.devDid && prevByDev.get(a.devDid)?.length === 1 ? prevByDev.get(a.devDid)![0] : undefined
+		];
+		return cands.find((c) => c && !used.has(c.id));
+	};
+
+	// 前日比の基準：前回が 20 時間以上前ならその値、同じ日に作り直したときは前回の基準を引き継ぐ
+	const now = Date.now();
+	const prevAt = prev?.generatedAt ? Date.parse(prev.generatedAt) : 0;
+	const rollBaseline = !prevAt || now - prevAt >= 20 * 3600_000;
+	const baselineAt = rollBaseline ? (prev?.generatedAt ?? null) : (prev?.baselineAt ?? prev?.generatedAt ?? null);
+
+	apps.sort((a, b) => b.users - a.users || a.name.localeCompare(b.name));
+	let nextNo = prev?.nextNo ?? Math.max(0, ...(prev?.apps ?? []).map((p) => p.no)) + 1;
+	const numbered: CatalogApp[] = [];
+	const fresh: (typeof apps)[number][] = [];
+	for (const a of apps) {
+		const p = matchPrev(a);
+		if (p) {
+			used.add(p.id);
+			const base = rollBaseline ? p.users : (p.usersPrev ?? null);
+			numbered.push({ ...a, id: p.id, no: p.no, usersPrev: base });
+		} else fresh.push(a);
+	}
+	const ids = new Set([...numbered.map((a) => a.id), ...prevById.keys()]);
+	const addedIds: string[] = [];
+	for (const a of fresh) {
+		let id = a.id;
+		for (let n = 2; ids.has(id); n++) id = `${a.id}-${n}`;
+		ids.add(id);
+		addedIds.push(id);
+		numbered.push({ ...a, id, no: nextNo++, usersPrev: null });
+	}
+	numbered.sort((a, b) => a.no - b.no);
+
+	// 前回から増えたアプリ（NEW 表示用）
+	const added = prev ? addedIds : [];
 
 	const dist = Object.fromEntries(RARITY.map((r) => [r.key, numbered.filter((a) => a.rarity === r.key).length]));
 	console.log('Rarity distribution:', dist);
@@ -566,7 +615,15 @@ async function main() {
 	await mkdir(dirname(OUT), { recursive: true });
 	await writeFile(
 		OUT,
-		JSON.stringify({ generatedAt: new Date().toISOString(), activeDays: ACTIVE_DAYS, rarity: RARITY, added, apps: numbered }) + '\n'
+		JSON.stringify({
+			generatedAt: new Date(now).toISOString(),
+			baselineAt,
+			activeDays: ACTIVE_DAYS,
+			nextNo,
+			rarity: RARITY,
+			added,
+			apps: numbered
+		}) + '\n'
 	);
 	console.log(`Wrote ${numbered.length} apps → ${OUT}`);
 }

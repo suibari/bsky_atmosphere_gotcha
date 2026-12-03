@@ -1,7 +1,7 @@
 <script lang="ts">
 	// 大きいカード：レア度の箔の枠に白い面。指（マウス）の位置で 3D に傾き、SR 以上はホロが走る
 	import AppIcon from './AppIcon.svelte';
-	import { formatUsers, padNo, rarityLevel, RARITY_CONF, type App } from './data';
+	import { formatDelta, formatUsers, padNo, rarityLevel, RARITY_CONF, usersDelta, type App } from './data';
 	import { i18n, t } from './i18n.svelte';
 
 	let {
@@ -39,6 +39,7 @@
 		my = 50;
 	}
 
+	const delta = $derived(usersDelta(app));
 	const typeLine = $derived(
 		[app.category, ...app.tags].filter(Boolean).slice(0, 3).join(' · ') || (app.prefix ?? 'ATmosphere')
 	);
@@ -81,7 +82,12 @@
 			<p class="desc">{(app.description || app.host || '').replace(/\s*\n+\s*/g, ' ')}</p>
 			<div class="stat">
 				<span class="lbl">{t('usersLong')}</span>
-				<span class="num">{app.users ? formatUsers(app.users, i18n.locale) : '—'}</span>
+				<span class="nums">
+					{#if delta !== null}<span class="delta" class:up={delta > 0} class:down={delta < 0}
+							>{formatDelta(delta, i18n.locale)}</span
+						>{/if}
+					<span class="num">{app.users ? formatUsers(app.users, i18n.locale) : '—'}</span>
+				</span>
 			</div>
 			<div class="foot">
 				<span class="host">{app.host ?? ''}</span>
@@ -310,6 +316,23 @@
 		font-size: 3.2cqw;
 		font-weight: 700;
 		color: #5a6278;
+	}
+	.nums {
+		display: inline-flex;
+		align-items: baseline;
+		gap: 2cqw;
+	}
+	.delta {
+		font-family: 'IBM Plex Mono', monospace;
+		font-size: 3.4cqw;
+		font-weight: 500;
+		color: #8a90a3;
+	}
+	.delta.up {
+		color: #16a34a;
+	}
+	.delta.down {
+		color: #dc2626;
 	}
 	.num {
 		font-family: 'Dela Gothic One', sans-serif;
