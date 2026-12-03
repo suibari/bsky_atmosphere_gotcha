@@ -3,7 +3,7 @@
 	import AppIcon from './AppIcon.svelte';
 	import { RARITY_CONF, type App, type Catalog } from './data';
 	import { i18n, setLocale, t } from './i18n.svelte';
-	import { exportCode, importCode, persistSettings, resetSave, save, settings } from './save.svelte';
+	import { exportCode, importCode, markBackedUp, persistSettings, resetSave, save, settings } from './save.svelte';
 	import { sfx, vibrate } from './sound';
 
 	let { catalog, byId, onopen }: { catalog: Catalog; byId: Map<string, App>; onopen: (a: App) => void } = $props();
@@ -25,8 +25,11 @@
 		try {
 			await navigator.clipboard.writeText(c);
 			msg = t('copied');
+			markBackedUp();
 		} catch {
+			// クリップボードが使えないときは欄に出して、手でコピーしてもらう
 			code = c;
+			markBackedUp();
 		}
 		sfx.tap();
 	}

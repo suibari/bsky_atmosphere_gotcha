@@ -57,10 +57,19 @@ export const rarityLevel = (r: Rarity) => RARITIES.length - 1 - RARITIES.indexOf
 
 let cache: Promise<Catalog> | null = null;
 export function loadCatalog(): Promise<Catalog> {
-	cache ??= fetch('/data/apps.json').then((r) => {
-		if (!r.ok) throw new Error(`catalog ${r.status}`);
-		return r.json() as Promise<Catalog>;
-	});
+	cache ??= fetch('/data/apps.json')
+		.then((r) => {
+			if (!r.ok) throw new Error(`catalog ${r.status}`);
+			return r.json() as Promise<Catalog>;
+		})
+		.then((c) => {
+			// 古いカタログ（LR）や知らないレア度が来ても壊れないように直す
+			for (const a of c.apps) {
+				const r = (a.rarity as string) === 'LR' ? 'ATR' : a.rarity;
+				a.rarity = (RARITIES as string[]).includes(r) ? r : 'N';
+			}
+			return c;
+		});
 	return cache;
 }
 

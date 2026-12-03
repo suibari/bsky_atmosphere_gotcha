@@ -31,6 +31,8 @@
 		-webkit-text-size-adjust: 100%;
 		/* 演出の光や流れるカードが横にはみ出しても、ページ幅を広げない（スマホで拡大率が揺れるのを防ぐ） */
 		overflow-x: clip;
+		/* スクロールバーの分の幅を常に確保する（出たり消えたりで幅が変わり、レイアウトが揺れるのを防ぐ） */
+		scrollbar-gutter: stable;
 	}
 	:global(body) {
 		margin: 0;

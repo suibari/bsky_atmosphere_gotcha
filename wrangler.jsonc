@@ -2,6 +2,8 @@
 	"$schema": "node_modules/wrangler/config-schema.json",
 	"name": "atmosphere-gotcha",
 	"compatibility_date": "2026-11-01",
+	// 公開ドメイン（記録はドメインごとに保存されるので変えないこと）
+	"routes": [{ "pattern": "gotcha.suibari.com", "custom_domain": true }],
 	"assets": {
 		"directory": "./build",
 		"not_found_handling": "single-page-application"

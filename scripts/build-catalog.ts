@@ -65,6 +65,28 @@ export interface CatalogApp {
 	alternativeFor: string | null;
 }
 
+/** 突き合わせ用の前回のアプリ（gone は一時的に見つからなかったアプリ） */
+interface GoneApp {
+	id: string;
+	no: number;
+	name: string;
+	host: string | null;
+	devDid: string | null;
+	users?: number;
+	usersPrev?: number | null;
+	prefix?: string | null;
+	goneAt?: string;
+}
+
+interface PrevCatalog {
+	generatedAt?: string;
+	baselineAt?: string | null;
+	nextNo?: number;
+	sourceCounts?: Partial<Record<Source, number>>;
+	apps: CatalogApp[];
+	gone?: GoneApp[];
+}
+
 // ---------- 小道具 ----------
 
 async function getJson<T>(url: string, tries = 3): Promise<T | null> {
@@ -414,17 +436,18 @@ function mergeApps(raw: RawApp[], own: Map<RawApp, string | null>) {
 
 // ---------- 利用者数（UFOs） ----------
 
-const usersCache = new Map<string, number>();
+const usersCache = new Map<string, number | null>();
 // 利用者数は「直近 ACTIVE_DAYS 日にそのアプリのレコードを書いた人の数」。累計だと昔流行ったアプリまでレアになるため
 export const ACTIVE_DAYS = 90;
 const SINCE = new Date(Date.now() - ACTIVE_DAYS * 86400_000).toISOString().replace(/\.\d+Z$/, 'Z');
 
-async function prefixUsers(prefix: string): Promise<number> {
+async function prefixUsers(prefix: string): Promise<number | null> {
 	if (usersCache.has(prefix)) return usersCache.get(prefix)!;
 	const res = await getJson<{ total?: { dids_estimate?: number } }>(
 		`${UFOS}/prefix?prefix=${encodeURIComponent(prefix)}&since=${SINCE}`
 	);
-	const n = res?.total?.dids_estimate ?? 0;
+	// 取得に失敗したら null（0 人とは区別する。前回の値で埋める）
+	const n = res ? (res.total?.dids_estimate ?? 0) : null;
 	usersCache.set(prefix, n);
 	return n;
 }
@@ -464,10 +487,31 @@ async function main() {
 	const [courier, profiles, atstore] = await Promise.all([fromCourier(), fromProfiles(), fromAtstore()]);
 	console.log(`  courier=${courier.length} profile=${profiles.length} atstore=${atstore.length}`);
 
+	// 前回のカタログ
+	let prev: PrevCatalog | null = null;
+	try {
+		prev = JSON.parse(await readFile(OUT, 'utf8'));
+	} catch {
+		/* 初回 */
+	}
+
+	// 情報源が一時的に落ちている日にカタログを作ると、そこにしか載っていないアプリが「消えた」扱いになる。
+	// 件数が急に減ったら書き出さずに止める（GitHub Actions はここで失敗し、前日のカタログのまま配信が続く）
+	const counts = { courier: courier.length, profile: profiles.length, atstore: atstore.length };
+	for (const [k, n] of Object.entries(counts) as [keyof typeof counts, number][]) {
+		const before = prev?.sourceCounts?.[k];
+		if (n === 0 || (before && n < before * 0.7)) {
+			throw new Error(`source "${k}" returned ${n} entries (previous: ${before ?? '-'}). Aborting to protect IDs.`);
+		}
+	}
+
 	const raw = [...profiles, ...atstore, ...courier];
 	const own = computeOwnHosts(raw);
 	const groups = mergeApps(raw, own);
 	console.log(`  merged apps: ${groups.length}`);
+	if (prev && groups.length < prev.apps.length * 0.85) {
+		throw new Error(`merged apps dropped from ${prev.apps.length} to ${groups.length}. Aborting to protect IDs.`);
+	}
 
 	// 利用者数を数える接頭辞を決める
 	const base = groups.map((g) => {
@@ -499,11 +543,16 @@ async function main() {
 	const allPrefixes = [...new Set(plans.flatMap((p) => p.cands))];
 	console.log(`Fetching UFOs stats for ${allPrefixes.length} prefixes...`);
 	await pool(allPrefixes, 6, prefixUsers);
+	const failedPrefixes = allPrefixes.filter((p) => usersCache.get(p) === null);
+	if (failedPrefixes.length) console.warn(`  ! UFOs failed for ${failedPrefixes.length} prefixes`);
+	if (failedPrefixes.length > allPrefixes.length * 0.2) {
+		throw new Error(`UFOs failed for ${failedPrefixes.length}/${allPrefixes.length} prefixes. Aborting.`);
+	}
 
 	const devDids = [...new Set(plans.flatMap((p) => p.g.map((r) => r.devDid).filter(Boolean) as string[]))];
 	const handles = await resolveHandles(devDids);
 
-	const apps: Omit<CatalogApp, 'no' | 'usersPrev'>[] = plans.map(({ g, host, ownHost, cands }) => {
+	const apps: (Omit<CatalogApp, 'no' | 'usersPrev'> & { usersFailed?: boolean })[] = plans.map(({ g, host, ownHost, cands }) => {
 		const pick = <K extends keyof RawApp>(k: K) => g.find((r) => r[k] && (!Array.isArray(r[k]) || (r[k] as unknown[]).length))?.[k];
 		// いちばん細かい（段数の多い）接頭辞で、利用者がいるものを使う。
 		// atsumeat.suibari.com なら com.suibari.atsumeat を使い、親の com.suibari（同じ作者の全アプリの合計）は
@@ -514,6 +563,8 @@ async function main() {
 			.sort((a, b) => b.p.split('.').length - a.p.split('.').length || b.n - a.n);
 		const best: string | null = counted[0]?.p ?? null;
 		const users = counted[0]?.n ?? 0;
+		// 候補のどれかが取得に失敗していたら、前回の値で埋める目印
+		const usersFailed = cands.some((p) => usersCache.get(p) === null);
 		const devDid = (pick('devDid') as string | undefined) ?? null;
 		const linkMap = new Map<string, { label: string; url: string }>();
 		for (const r of g) for (const l of r.links ?? []) if (!linkMap.has(l.url)) linkMap.set(l.url, l);
@@ -531,6 +582,7 @@ async function main() {
 			prefix: best,
 			users,
 			rarity: rarityOf(users),
+			usersFailed,
 			devDid,
 			devHandle: devDid ? (handles.get(devDid) ?? null) : null,
 			links: [...linkMap.values()].slice(0, 8),
@@ -542,18 +594,14 @@ async function main() {
 	// ---- 前回のカタログと突き合わせる ----
 	// 同じアプリなら前回の ID と図鑑番号をそのまま使う（記録が外れない・番号が動かない）。
 	// 新しいアプリは、利用者の多い順に末尾の番号をもらう。消えたアプリの番号は欠番のまま再利用しない
-	let prev: { generatedAt?: string; baselineAt?: string; nextNo?: number; apps: CatalogApp[] } | null = null;
-	try {
-		prev = JSON.parse(await readFile(OUT, 'utf8'));
-	} catch {
-		/* 初回 */
-	}
 	const norm = (x: string | null | undefined) => (x ?? '').toLowerCase().replace(/[^a-z0-9]/g, '');
-	const prevById = new Map<string, CatalogApp>();
-	const prevByHost = new Map<string, CatalogApp>();
-	const prevByName = new Map<string, CatalogApp>();
-	const prevByDev = new Map<string, CatalogApp[]>();
-	for (const p of prev?.apps ?? []) {
+	const prevById = new Map<string, GoneApp>();
+	const prevByHost = new Map<string, GoneApp>();
+	const prevByName = new Map<string, GoneApp>();
+	const prevByDev = new Map<string, GoneApp[]>();
+	// 一時的に消えていたアプリ（gone）も突き合わせの相手にする。戻ってきたら前の ID と番号に戻る
+	const pool_: GoneApp[] = [...(prev?.apps ?? []), ...(prev?.gone ?? [])];
+	for (const p of pool_) {
 		prevById.set(p.id, p);
 		// tangled.org のように同じホストのアプリが複数あるものは、ホストでは突き合わせない
 		if (p.host && p.id.replace(/-\d+$/, '') === slugify(p.host.replace(/\./g, '-'))) prevByHost.set(p.host, p);
@@ -561,7 +609,7 @@ async function main() {
 		if (p.devDid) prevByDev.set(p.devDid, [...(prevByDev.get(p.devDid) ?? []), p]);
 	}
 	const used = new Set<string>();
-	const matchPrev = (a: (typeof apps)[number]): CatalogApp | undefined => {
+	const matchPrev = (a: (typeof apps)[number]): GoneApp | undefined => {
 		const byId = prevById.get(a.id);
 		const byName = prevByName.get(norm(a.name));
 		// 同じホストのアプリが複数ある（atproto.at の Taproot と AT Protocol Explorer など）ので、名前の一致を優先する
@@ -584,18 +632,25 @@ async function main() {
 	const baselineAt = rollBaseline ? (prev?.generatedAt ?? null) : (prev?.baselineAt ?? prev?.generatedAt ?? null);
 
 	apps.sort((a, b) => b.users - a.users || a.name.localeCompare(b.name));
-	let nextNo = prev?.nextNo ?? Math.max(0, ...(prev?.apps ?? []).map((p) => p.no)) + 1;
+	let nextNo = prev?.nextNo ?? Math.max(0, ...pool_.map((p) => p.no)) + 1;
 	const numbered: CatalogApp[] = [];
-	const fresh: (typeof apps)[number][] = [];
+	const fresh: Omit<CatalogApp, 'no' | 'usersPrev'>[] = [];
 	for (const a of apps) {
 		const p = matchPrev(a);
+		const { usersFailed, ...app } = a;
 		if (p) {
 			used.add(p.id);
-			const base = rollBaseline ? p.users : (p.usersPrev ?? null);
-			numbered.push({ ...a, id: p.id, no: p.no, usersPrev: base });
-		} else fresh.push(a);
+			// UFOs の取得に失敗したアプリは前回の利用者数のまま（その日だけレア度が落ちるのを防ぐ）
+			if (usersFailed && p.users != null) {
+				app.users = p.users;
+				app.prefix = p.prefix ?? app.prefix;
+				app.rarity = rarityOf(p.users);
+			}
+			const base = rollBaseline ? (p.users ?? null) : (p.usersPrev ?? null);
+			numbered.push({ ...app, id: p.id, no: p.no, usersPrev: base });
+		} else fresh.push(app);
 	}
-	const ids = new Set([...numbered.map((a) => a.id), ...prevById.keys()]);
+	const ids = new Set([...numbered.map((a) => a.id), ...pool_.map((p) => p.id)]);
 	const addedIds: string[] = [];
 	for (const a of fresh) {
 		let id = a.id;
@@ -605,6 +660,22 @@ async function main() {
 		numbered.push({ ...a, id, no: nextNo++, usersPrev: null });
 	}
 	numbered.sort((a, b) => a.no - b.no);
+
+	// 今回見つからなかったアプリは gone に移す（ID と番号を予約したまま、戻ってくるのを待つ）
+	const nowIso = new Date(now).toISOString();
+	const gone: GoneApp[] = pool_
+		.filter((p) => !used.has(p.id))
+		.map((p) => ({
+			id: p.id,
+			no: p.no,
+			name: p.name,
+			host: p.host,
+			devDid: p.devDid,
+			users: p.users,
+			prefix: p.prefix,
+			goneAt: p.goneAt ?? nowIso
+		}));
+	if (gone.length) console.log(`  gone (reserved): ${gone.length}`);
 
 	// 前回から増えたアプリ（NEW 表示用）
 	const added = prev ? addedIds : [];
@@ -620,9 +691,11 @@ async function main() {
 			baselineAt,
 			activeDays: ACTIVE_DAYS,
 			nextNo,
+			sourceCounts: counts,
 			rarity: RARITY,
 			added,
-			apps: numbered
+			apps: numbered,
+			gone
 		}) + '\n'
 	);
 	console.log(`Wrote ${numbered.length} apps → ${OUT}`);

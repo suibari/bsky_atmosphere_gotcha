@@ -9,7 +9,7 @@
 	import { loadCatalog, RARITIES, RARITY_CONF, type App, type Catalog } from '../lib/data';
 	import { actualRates, debugQueue, drawOne, drawTen, groupByRarity, type Groups } from '../lib/gacha';
 	import { i18n, t } from '../lib/i18n.svelte';
-	import { recordDraws, save } from '../lib/save.svelte';
+	import { dismissBackup, exportCode, isIosBrowser, markBackedUp, needsBackup, recordDraws, save } from '../lib/save.svelte';
 	import { sfx, unlockAudio, vibrate } from '../lib/sound';
 	import ChevronDown from '@lucide/svelte/icons/chevron-down';
 	import Ellipsis from '@lucide/svelte/icons/ellipsis';
@@ -27,10 +27,24 @@
 	let showRates = $state(false);
 	let newsDismissed = $state(false);
 	let dbg: string[] = [];
+	let backupMsg = $state('');
+
+	async function copyBackup() {
+		try {
+			await navigator.clipboard.writeText(exportCode());
+			markBackedUp();
+			sfx.tap();
+		} catch {
+			// クリップボードが使えないときは「その他」の引き継ぎ欄へ
+			setTab('more');
+		}
+	}
 
 	const byId = $derived(new Map((catalog?.apps ?? []).map((a) => [a.id, a])));
 	const total = $derived(catalog?.apps.length ?? 0);
 	const have = $derived(catalog ? catalog.apps.filter((a) => save.owned[a.id]).length : 0);
+	// needsBackup の中で backup を読むので、コピー・閉じるで自動で消える
+	const showBackup = $derived(!!catalog && needsBackup(have));
 	const rates = $derived(catalog && groups ? actualRates(groups) : null);
 	const added = $derived((catalog?.added ?? []).map((id) => byId.get(id)).filter(Boolean) as App[]);
 
@@ -138,6 +152,18 @@
 							{#each added.slice(0, 5) as a (a.id)}<span class="ni"><AppIcon app={a} hidden={!save.owned[a.id]} /></span>{/each}
 						</span>
 						<button type="button" class="nx" onclick={dismissNews} aria-label={t('close')}><X size={16} strokeWidth={1.5} /></button>
+					</div>
+				{/if}
+
+				{#if showBackup}
+					<div class="backup" role="status">
+						<div class="bt">
+							<b>{t('backupTitle')}</b>
+							<span>{t('backupBody')}</span>
+							{#if isIosBrowser()}<span class="ios">{t('backupIos')}</span>{/if}
+						</div>
+						<button type="button" class="bc" onclick={copyBackup}>{t('backupCopy')}</button>
+						<button type="button" class="nx" onclick={dismissBackup} aria-label={t('close')}><X size={16} strokeWidth={1.5} /></button>
 					</div>
 				{/if}
 
@@ -359,6 +385,51 @@
 		text-overflow: ellipsis;
 		white-space: nowrap;
 	}
+	.backup {
+		width: 100%;
+		display: flex;
+		align-items: center;
+		gap: 12px;
+		padding: 12px 4px 12px 16px;
+		background: var(--card);
+		border: 1px solid var(--line);
+		border-radius: 12px;
+		font-size: 13px;
+		color: var(--sub);
+	}
+	.backup {
+		flex-wrap: wrap;
+	}
+	.bt {
+		flex: 1 1 200px;
+		min-width: 0;
+		display: flex;
+		flex-direction: column;
+		gap: 2px;
+	}
+	.bt b {
+		font-weight: 500;
+		color: var(--fg);
+	}
+	.bt .ios {
+		color: var(--muted);
+		font-size: 12px;
+	}
+	.bc {
+		all: unset;
+		cursor: pointer;
+		flex: none;
+		height: 36px;
+		padding: 0 12px;
+		border-radius: 8px;
+		background: var(--fg);
+		color: var(--bg);
+		font-size: 13px;
+		transition: background-color 0.15s var(--ease);
+	}
+	.bc:hover {
+		background: #fff;
+	}
 	.nicons {
 		display: flex;
 	}
@@ -494,11 +565,15 @@
 		text-wrap: balance;
 		word-break: auto-phrase;
 	}
+	/* スマホでは引くボタンを下に固定。下の文字が透けないよう、上に向かって背景色でぼかす */
 	.dock {
 		position: sticky;
-		bottom: calc(80px + env(safe-area-inset-bottom));
+		bottom: calc(76px + env(safe-area-inset-bottom));
 		z-index: 5;
-		width: 100%;
+		width: calc(100% + 32px);
+		margin: 0 -16px;
+		padding: 16px 16px 4px;
+		background: linear-gradient(180deg, transparent, var(--bg) 16px);
 		display: grid;
 		grid-template-columns: 1fr 1fr;
 		gap: 8px;
@@ -690,9 +765,10 @@
 			align-items: center;
 			gap: 32px 48px;
 			min-height: calc(100dvh - 56px - 120px);
-			padding: 24px 0 48px;
+			padding: 24px 0 64px;
 		}
-		.news {
+		.news,
+		.backup {
 			grid-column: 1 / -1;
 			position: relative;
 			z-index: 1;
@@ -701,8 +777,10 @@
 			display: contents;
 		}
 		.scene {
-			inset: -64px calc(50% - 50vw) -96px;
+			/* 横は画面いっぱい、縦はガチャ画面の中に収める（下にはみ出すとページの高さが変わる） */
+			inset: -64px calc(50% - 50vw) 0;
 			z-index: 0;
+			contain: layout paint;
 			-webkit-mask: linear-gradient(180deg, transparent, #000 12%, #000 88%, transparent);
 			mask: linear-gradient(180deg, transparent, #000 12%, #000 88%, transparent);
 		}
@@ -735,6 +813,10 @@
 		}
 		.dock {
 			position: static;
+			width: 100%;
+			margin: 0;
+			padding: 0;
+			background: none;
 		}
 		.stats {
 			flex-wrap: wrap;
