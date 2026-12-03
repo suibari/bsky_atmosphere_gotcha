@@ -125,6 +125,11 @@
 	<div class="panel">
 		<h2>{t('about')}</h2>
 		<p class="body">{t('aboutBody')}</p>
+		<h3>{t('contact')}</h3>
+		<p class="contact">
+			<a href="https://bsky.app/profile/suibari.com" target="_blank" rel="noopener">すいばり @suibari.com</a>
+		</p>
+		<p class="sub">{t('contactNote')}</p>
 		<h3>{t('dataSources')}</h3>
 		<ul class="src">
 			<li><a href="https://atstore.fyi" target="_blank" rel="noopener">ATStore</a></li>
@@ -358,6 +363,10 @@
 		margin-top: 12px;
 		display: flex;
 		gap: 8px;
+	}
+	.contact {
+		margin: 0;
+		font-size: 14px;
 	}
 	.src {
 		margin: 0;

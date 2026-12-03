@@ -75,6 +75,8 @@ const dict = {
 		aboutBody:
 			'Atmosphere Gotcha! は、AT Protocol（ATmosphere）のすばらしいアプリとの出会いを増やすための非公式ファンサイトです。カードは ATStore・community.lexicon.app.profile・Courier のアプリカタログから毎日自動で作られ、アプリが増えるとカードも増えます。レアリティは UFOs API による直近90日の推定利用者数で決まります。記録はこのブラウザの中にだけ保存されます。',
 		dataSources: 'データ提供',
+		contact: '開発・お問い合わせ',
+		contactNote: '掲載内容の修正や取り下げのご希望も、こちらへどうぞ',
 		updated: 'カタログ更新',
 		newApps: '新しいアプリが {n} 枚追加されました',
 		loading: 'カードを準備中…',
@@ -162,6 +164,8 @@ const dict = {
 		aboutBody:
 			'Atmosphere Gotcha! is an unofficial fan site to help you discover great apps on the AT Protocol (the ATmosphere). Cards are generated daily from ATStore, community.lexicon.app.profile records and the Courier app catalog, so new apps become new cards automatically. Rarity is based on estimated active users over the last 90 days from the UFOs API. Your collection is stored only in this browser.',
 		dataSources: 'Data sources',
+		contact: 'Developer & contact',
+		contactNote: 'Reach out here to correct or remove a listing',
 		updated: 'Catalog updated',
 		newApps: '{n} new apps were added',
 		loading: 'Shuffling cards…',
