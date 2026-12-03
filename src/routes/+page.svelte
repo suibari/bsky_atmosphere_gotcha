@@ -173,8 +173,9 @@
 						{#each stream as row, ri (ri)}
 							<div class="row" class:rev={ri === 1}>
 								{#each [...row, ...row] as a, i (i)}
-									<span class="tile" style:--rc={RARITY_CONF[a.rarity].color}>
-										<AppIcon app={a} hidden={!save.owned[a.id]} />
+									<!-- どのアプリが入っているか見えるよう全部カラー。持っているカードはくっきり、持っていないカードは半透明 -->
+									<span class="tile" class:own={!!save.owned[a.id]} style:--rc={RARITY_CONF[a.rarity].color}>
+										<AppIcon app={a} />
 									</span>
 								{/each}
 							</div>
@@ -512,7 +513,6 @@
 		overflow: hidden;
 		-webkit-mask: linear-gradient(90deg, transparent, #000 20%, #000 80%, transparent);
 		mask: linear-gradient(90deg, transparent, #000 20%, #000 80%, transparent);
-		opacity: 0.4;
 		pointer-events: none;
 	}
 	.row {
@@ -538,6 +538,10 @@
 		flex: none;
 		box-shadow: 0 0 0 2px var(--rc);
 		font-size: 10px;
+		opacity: 0.4;
+	}
+	.tile.own {
+		opacity: 0.95;
 	}
 	.packbtn {
 		all: unset;
