@@ -35,7 +35,7 @@
 <style>
 	.pack {
 		position: relative;
-		width: min(56vw, 230px);
+		width: var(--pack-w, min(56vw, 230px));
 		aspect-ratio: 0.66;
 		filter: drop-shadow(0 16px 24px rgb(0 0 0 / 0.5));
 	}

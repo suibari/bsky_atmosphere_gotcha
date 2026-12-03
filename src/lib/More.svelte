@@ -139,9 +139,14 @@
 
 <style>
 	.more {
-		display: flex;
-		flex-direction: column;
-		gap: 14px;
+		display: grid;
+		gap: 16px;
+		align-items: start;
+	}
+	@media (min-width: 960px) {
+		.more {
+			grid-template-columns: 1fr 1fr;
+		}
 	}
 	.panel {
 		background: var(--card);

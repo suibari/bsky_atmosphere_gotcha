@@ -141,7 +141,8 @@
 					</div>
 				{/if}
 
-				<div class="scene">
+				<div class="stage">
+				<div class="scene" aria-hidden="true">
 					<div class="stream" aria-hidden="true">
 						{#each stream as row, ri (ri)}
 							<div class="row" class:rev={ri === 1}>
@@ -154,11 +155,13 @@
 						{/each}
 					</div>
 					<div class="earth" aria-hidden="true"></div>
+				</div>
 					<button type="button" class="packbtn" onclick={() => pull(1)} aria-label={t('pull1')}>
 						<Pack count={total} />
 					</button>
 				</div>
 
+				<div class="side">
 				<p class="tagline">{t('tagline')}</p>
 
 				<div class="dock">
@@ -195,6 +198,7 @@
 						<p class="rnote">{t('usersNote')}</p>
 					</div>
 				{/if}
+				</div>
 			</section>
 		{:else if tab === 'zukan'}
 			<Zukan apps={catalog.apps} onopen={(a, revealed) => (detail = { app: a, preview: false, revealed })} />
@@ -240,7 +244,7 @@
 
 <style>
 	.app {
-		max-width: 760px;
+		max-width: 1200px;
 		margin: 0 auto;
 		padding: 0 16px calc(96px + env(safe-area-inset-bottom));
 		min-height: 100dvh;
@@ -381,14 +385,19 @@
 		color: var(--fg);
 	}
 	/* 情景：軌道から見た地球の縁。パックはその上に浮かぶ */
-	.scene {
+	.stage {
 		position: relative;
 		width: calc(100% + 32px);
 		margin: 0 -16px;
 		display: grid;
 		place-items: center;
 		padding: 24px 0 48px;
+	}
+	.scene {
+		position: absolute;
+		inset: 0;
 		overflow: hidden;
+		pointer-events: none;
 		background:
 			radial-gradient(1px 1px at 8% 12%, #fff 50%, transparent 51%),
 			radial-gradient(1px 1px at 22% 40%, rgb(255 255 255 / 0.6) 50%, transparent 51%),
@@ -399,6 +408,13 @@
 			var(--deep);
 		-webkit-mask: linear-gradient(180deg, transparent, #000 10%, #000 90%, transparent);
 		mask: linear-gradient(180deg, transparent, #000 10%, #000 90%, transparent);
+	}
+	.side {
+		width: 100%;
+		display: flex;
+		flex-direction: column;
+		align-items: center;
+		gap: 16px;
 	}
 	.earth {
 		position: absolute;
@@ -660,6 +676,75 @@
 		background: var(--raised);
 		color: var(--fg);
 		box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.06);
+	}
+	/* PC：情景を画面いっぱいに敷き、左にパック・右に操作パネル */
+	@media (min-width: 960px) {
+		.app {
+			padding: 0 32px calc(96px + env(safe-area-inset-bottom));
+		}
+		.gacha {
+			position: relative;
+			display: grid;
+			grid-template-columns: minmax(0, 1fr) 400px;
+			align-items: center;
+			gap: 32px 48px;
+			min-height: calc(100dvh - 56px - 120px);
+			padding: 24px 0 48px;
+		}
+		.news {
+			grid-column: 1 / -1;
+			position: relative;
+			z-index: 1;
+		}
+		.stage {
+			display: contents;
+		}
+		.scene {
+			inset: -64px calc(50% - 50vw) -96px;
+			z-index: 0;
+			-webkit-mask: linear-gradient(180deg, transparent, #000 12%, #000 88%, transparent);
+			mask: linear-gradient(180deg, transparent, #000 12%, #000 88%, transparent);
+		}
+		.earth {
+			top: 74%;
+			width: max(1800px, 140vw);
+		}
+		.stream {
+			inset: 9% 0 auto;
+		}
+		.packbtn {
+			--pack-w: 300px;
+			justify-self: center;
+			z-index: 1;
+		}
+		.side {
+			position: relative;
+			z-index: 1;
+			align-items: stretch;
+			padding: 24px;
+			background: rgb(17 20 28 / 0.92);
+			border: 1px solid var(--line);
+			border-radius: 16px;
+		}
+		.tagline {
+			text-align: left;
+			font-size: 15px;
+			white-space: normal;
+			text-wrap: pretty;
+		}
+		.dock {
+			position: static;
+		}
+		.stats {
+			flex-wrap: wrap;
+		}
+		.st {
+			flex: 1 1 140px;
+		}
+		.rbtn {
+			flex: 1 1 100%;
+			justify-content: center;
+		}
 	}
 	@media (prefers-reduced-motion: reduce) {
 		.row,
