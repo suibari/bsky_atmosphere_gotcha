@@ -338,7 +338,8 @@
 							{total}
 							down={!flipped[i]}
 							isNew={news[i] && flipped[i]}
-							glow={glowing === i}
+							glow={!flipped[i] && levels[i] >= 2}
+							hot={glowing === i}
 							count={0}
 							onclick={() => {
 								if (!flipped[i]) {

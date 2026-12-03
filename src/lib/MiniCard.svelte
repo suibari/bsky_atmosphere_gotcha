@@ -15,6 +15,7 @@
 		isNew = false,
 		fav = false,
 		glow = false,
+		hot = false,
 		onclick
 	}: {
 		app: App;
@@ -25,7 +26,8 @@
 		count?: number;
 		isNew?: boolean;
 		fav?: boolean;
-		glow?: boolean;
+		glow?: boolean; // 裏向きのまま、レア度の色で光る（SR 以上）
+		hot?: boolean; // めくる直前のため：光が強く脈打つ
 		onclick?: () => void;
 	} = $props();
 </script>
@@ -34,6 +36,7 @@
 	class="mini r-{app.rarity}"
 	class:down
 	class:glow
+	class:hot
 	style:--rc={RARITY_CONF[app.rarity].color}
 	{onclick}
 	type="button"
@@ -274,25 +277,53 @@
 			0 -3cqw 8cqw 1cqw rgb(108 196 255 / 0.45),
 			0 -10cqw 16cqw 2cqw rgb(82 227 164 / 0.18);
 	}
-	/* めくる前のため（SR 以上）：裏面がレア度の色で光る */
+	/* 裏向きのレア（SR 以上）：並んだときからレア度の色で光る。レアほど強く */
 	.glow .back {
-		animation: glow 0.5s ease-in-out infinite alternate;
 		border-color: var(--rc);
+		box-shadow:
+			0 0 10cqw 3cqw color-mix(in oklab, var(--rc) 85%, transparent),
+			0 2cqw 6cqw rgb(0 0 0 / 0.4);
+		animation: glow 1.2s ease-in-out infinite alternate;
+	}
+	.r-SSR.glow .back,
+	.r-UR.glow .back,
+	.r-LR.glow .back {
+		box-shadow:
+			0 0 18cqw 6cqw var(--rc),
+			0 0 4cqw 1cqw #fff,
+			0 2cqw 6cqw rgb(0 0 0 / 0.4);
+	}
+	/* 裏面の大気の弧も、レア度の色に染まる */
+	.glow .mark {
+		box-shadow:
+			0 0 0 1.4cqw var(--rc),
+			0 -4cqw 12cqw 3cqw var(--rc),
+			0 -14cqw 24cqw 4cqw color-mix(in oklab, var(--rc) 50%, transparent);
 	}
 	@keyframes glow {
+		to {
+			filter: brightness(1.25);
+		}
+	}
+	/* めくる直前のため：強く脈打つ */
+	.hot .back {
+		animation: hot 0.32s ease-in-out infinite alternate;
+	}
+	@keyframes hot {
 		from {
-			box-shadow: 0 0 4cqw var(--rc);
+			box-shadow: 0 0 10cqw 2cqw var(--rc);
 		}
 		to {
 			box-shadow:
-				0 0 18cqw var(--rc),
+				0 0 24cqw 6cqw var(--rc),
 				0 0 6cqw #fff;
-			transform: rotateY(180deg) scale(1.04);
+			transform: rotateY(180deg) scale(1.05);
 		}
 	}
 	@media (prefers-reduced-motion: reduce) {
 		.holo,
-		.glow .back {
+		.glow .back,
+		.hot .back {
 			animation: none;
 		}
 	}

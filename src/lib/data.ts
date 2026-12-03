@@ -25,6 +25,7 @@ export interface App {
 
 export interface Catalog {
 	generatedAt: string;
+	activeDays?: number;
 	rarity: { key: Rarity; min: number }[];
 	added: string[];
 	apps: App[];

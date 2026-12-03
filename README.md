@@ -18,12 +18,12 @@ ATmosphere（AT Protocol）のアプリがカードになって出てくるガ�
 | [ATStore](https://atstore.fyi) | リレーの `listReposByCollection` で `fyi.atstore.listing.detail` を持つリポジトリを探し、各 PDS から `listRecords` |
 | community.lexicon.app.profile | 同上（アプリ自身の自己紹介レコード） |
 | [Courier](https://courier.social) | `https://courier.social/app_catalog.json` |
-| 利用者数 | [UFOs API](https://ufos-api.microcosm.blue) の `/prefix` の `dids_estimate` |
+| 利用者数 | [UFOs API](https://ufos-api.microcosm.blue) の `/prefix?since=<90日前>` の `dids_estimate`（直近90日にレコードを書いた人の推定数） |
 
 同じアプリはホスト名（tangled.org/… のような他アプリ配下のパスは除く）か名前でまとめる。
 利用者数を数える NSID 接頭辞は、Courier の `collectionPrefix`・app.profile の `lexicons.produces`・ドメインを逆にしたもの（`plyr.fm` → `fm.plyr`）の候補から最大のものを使う。ドメインの持ち主がいる接頭辞（`app.bsky` は bsky.app）は他のアプリには数えない。
 
-レアリティの境目（推定利用者数）: LR ≥ 20,000 / UR ≥ 3,000 / SSR ≥ 500 / SR ≥ 100 / R ≥ 10 / N。
+レアリティの境目（直近90日の推定利用者数）: LR ≥ 4,000 / UR ≥ 1,000 / SSR ≥ 200 / SR ≥ 30 / R ≥ 3 / N。
 排出率は `src/lib/data.ts` の `RARITY_CONF`（LR 0.6% / UR 2.4% / SSR 7% / SR 15% / R 30% / N 45%）。
 
 ## 開発

@@ -414,10 +414,14 @@ function mergeApps(raw: RawApp[], own: Map<RawApp, string | null>) {
 // ---------- 利用者数（UFOs） ----------
 
 const usersCache = new Map<string, number>();
+// 利用者数は「直近 ACTIVE_DAYS 日にそのアプリのレコードを書いた人の数」。累計だと昔流行ったアプリまでレアになるため
+export const ACTIVE_DAYS = 90;
+const SINCE = new Date(Date.now() - ACTIVE_DAYS * 86400_000).toISOString().replace(/\.\d+Z$/, 'Z');
+
 async function prefixUsers(prefix: string): Promise<number> {
 	if (usersCache.has(prefix)) return usersCache.get(prefix)!;
 	const res = await getJson<{ total?: { dids_estimate?: number } }>(
-		`${UFOS}/prefix?prefix=${encodeURIComponent(prefix)}`
+		`${UFOS}/prefix?prefix=${encodeURIComponent(prefix)}&since=${SINCE}`
 	);
 	const n = res?.total?.dids_estimate ?? 0;
 	usersCache.set(prefix, n);
@@ -425,13 +429,13 @@ async function prefixUsers(prefix: string): Promise<number> {
 }
 
 // ---------- レアリティ ----------
-// 利用者数（UFOs の dids_estimate）の下限。上から順に判定する。
+// 直近 90 日の利用者数（UFOs の dids_estimate）の下限。上から順に判定する。
 export const RARITY = [
-	{ key: 'LR', min: 20_000 },
-	{ key: 'UR', min: 3_000 },
-	{ key: 'SSR', min: 500 },
-	{ key: 'SR', min: 100 },
-	{ key: 'R', min: 10 },
+	{ key: 'LR', min: 4_000 },
+	{ key: 'UR', min: 1_000 },
+	{ key: 'SSR', min: 200 },
+	{ key: 'SR', min: 30 },
+	{ key: 'R', min: 3 },
 	{ key: 'N', min: 0 }
 ];
 const rarityOf = (users: number) => RARITY.find((r) => users >= r.min)!.key;
@@ -562,7 +566,7 @@ async function main() {
 	await mkdir(dirname(OUT), { recursive: true });
 	await writeFile(
 		OUT,
-		JSON.stringify({ generatedAt: new Date().toISOString(), rarity: RARITY, added, apps: numbered }) + '\n'
+		JSON.stringify({ generatedAt: new Date().toISOString(), activeDays: ACTIVE_DAYS, rarity: RARITY, added, apps: numbered }) + '\n'
 	);
 	console.log(`Wrote ${numbered.length} apps → ${OUT}`);
 }
