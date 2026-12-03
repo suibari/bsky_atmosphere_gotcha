@@ -1,12 +1,14 @@
 <script lang="ts">
 	// 図鑑：持っているカード（「全部」で未入手のシルエットも）。検索・レア度・並び・お気に入りで絞る
 	import MiniCard from './MiniCard.svelte';
+	import Heart from '@lucide/svelte/icons/heart';
+	import Search from '@lucide/svelte/icons/search';
 	import { RARITIES, RARITY_CONF, type App, type Rarity } from './data';
 	import { t } from './i18n.svelte';
 	import { save } from './save.svelte';
 	import { sfx } from './sound';
 
-	let { apps, onopen }: { apps: App[]; onopen: (a: App) => void } = $props();
+	let { apps, onopen }: { apps: App[]; onopen: (a: App, revealed: boolean) => void } = $props();
 
 	type Sort = 'no' | 'users' | 'usersAsc' | 'name' | 'count' | 'new';
 	const STATE_KEY = 'gotcha.zukan';
@@ -55,8 +57,8 @@
 			if (mode === 'own' && !owned) return false;
 			if (rarity !== 'all' && a.rarity !== rarity) return false;
 			if (favOnly && !save.fav.includes(a.id)) return false;
-			// 未入手のカードは名前を伏せているので、検索では当てない（ネタバレ防止）
-			if (query && (!owned || !index.get(a.id)?.includes(query))) return false;
+			// 「全部」では未入手のカードも検索で当てる（グレーで名前を出す。自分のアプリが載っているかを確かめられる）
+			if (query && !index.get(a.id)?.includes(query)) return false;
 			return true;
 		});
 		const cmp: Record<Sort, (a: App, b: App) => number> = {
@@ -89,6 +91,7 @@
 		return () => io.disconnect();
 	});
 
+	const searching = $derived(q.trim().length > 0);
 	const pct = (h: number, n: number) => (n ? Math.floor((h / n) * 1000) / 10 : 0);
 </script>
 
@@ -101,7 +104,7 @@
 		</div>
 		<div class="bar"><span style:width="{pct(haveAll, apps.length)}%"></span></div>
 		<div class="chips" role="group" aria-label={t('rates')}>
-			<button type="button" class="chip" class:on={rarity === 'all'} onclick={() => ((rarity = 'all'), sfx.soft())}>
+			<button type="button" class="chip all" class:on={rarity === 'all'} onclick={() => ((rarity = 'all'), sfx.soft())}>
 				{t('allRarity')}
 			</button>
 			{#each RARITIES as r (r)}
@@ -128,7 +131,7 @@
 			<button type="button" class:on={mode === 'all'} onclick={() => ((mode = 'all'), sfx.soft())}>{t('zukanAll')}</button>
 		</div>
 		<button type="button" class="favbtn" class:on={favOnly} aria-pressed={favOnly} onclick={() => ((favOnly = !favOnly), sfx.soft())}
-			>♥ {t('favOnly')}</button
+			><Heart size={16} strokeWidth={1.5} fill={favOnly ? 'currentColor' : 'none'} aria-hidden="true" />{t('favOnly')}</button
 		>
 		<select bind:value={sort} aria-label="sort">
 			<option value="no">{t('sortNo')}</option>
@@ -138,7 +141,10 @@
 			<option value="count">{t('sortCount')}</option>
 			<option value="new">{t('sortNew')}</option>
 		</select>
-		<input type="search" placeholder={t('search')} bind:value={q} aria-label={t('search')} />
+		<label class="search">
+			<Search size={16} strokeWidth={1.5} aria-hidden="true" />
+			<input type="search" placeholder={mode === 'all' ? t('searchAll') : t('search')} bind:value={q} aria-label={t('search')} />
+		</label>
 	</div>
 
 	{#if list.length}
@@ -147,12 +153,13 @@
 				<MiniCard
 					app={a}
 					total={apps.length}
-					sil={!save.owned[a.id]}
+					sil={!save.owned[a.id] && !searching}
+					dim={!save.owned[a.id] && searching}
 					count={save.owned[a.id]?.c ?? 0}
 					fav={save.fav.includes(a.id)}
 					onclick={() => {
 						sfx.soft();
-						onopen(a);
+						onopen(a, searching);
 					}}
 				/>
 			{/each}
@@ -167,82 +174,93 @@
 	.zk {
 		display: flex;
 		flex-direction: column;
-		gap: 14px;
+		gap: 16px;
 	}
 	.prog {
-		background: rgb(255 255 255 / 0.06);
-		border: 1px solid rgb(255 255 255 / 0.08);
-		border-radius: 18px;
-		padding: 14px;
+		background: var(--card);
+		border: 1px solid var(--line);
+		border-radius: 16px;
+		padding: 16px;
 		display: flex;
 		flex-direction: column;
-		gap: 10px;
+		gap: 12px;
 	}
 	.big {
 		display: flex;
 		align-items: baseline;
-		gap: 10px;
+		gap: 8px;
 	}
 	.lbl {
-		font-weight: 700;
 		color: var(--sub);
+		font-size: 14px;
 	}
 	.num {
-		font-family: 'Dela Gothic One', sans-serif;
+		font-family: var(--mono);
 		font-size: 28px;
+		font-weight: 500;
+		font-variant-numeric: tabular-nums;
 	}
 	.num small {
-		font-size: 15px;
-		color: var(--sub);
+		font-size: 14px;
+		color: var(--muted);
 	}
 	.pc {
 		margin-left: auto;
-		font-family: 'Dela Gothic One', sans-serif;
-		color: #ffd25a;
+		font-family: var(--mono);
+		font-size: 14px;
+		color: var(--sub);
 	}
 	.bar {
-		height: 8px;
-		border-radius: 99px;
-		background: rgb(255 255 255 / 0.1);
+		height: 4px;
+		border-radius: 2px;
+		background: var(--raised);
 		overflow: hidden;
 	}
 	.bar span {
 		display: block;
 		height: 100%;
-		background: linear-gradient(90deg, #4fb8ff, #b98bff, #ffc542, #ff5fa2);
-		border-radius: inherit;
-		transition: width 0.6s;
+		background: var(--accent);
+		transition: width 0.4s var(--ease);
 	}
 	.chips {
 		display: flex;
 		flex-wrap: wrap;
-		gap: 6px;
+		gap: 8px;
 	}
 	.chip {
 		all: unset;
 		cursor: pointer;
-		font-size: 12px;
-		font-weight: 700;
-		padding: 4px 10px;
-		border-radius: 99px;
-		background: rgb(255 255 255 / 0.07);
+		display: inline-flex;
+		align-items: center;
+		gap: 6px;
+		height: 32px;
+		padding: 0 12px;
+		border-radius: 8px;
+		font-size: 13px;
+		font-family: var(--mono);
 		color: var(--sub);
+		background: var(--raised);
 		border: 1px solid transparent;
+		transition: background-color 0.15s var(--ease), border-color 0.15s var(--ease);
 	}
 	.chip b {
-		font-family: 'Dela Gothic One', sans-serif;
-		font-weight: 400;
-		color: var(--rc, #fff);
-		margin-right: 2px;
+		font-weight: 500;
+		color: var(--fg);
+	}
+	.chip:not(.all)::before {
+		content: '';
+		width: 8px;
+		height: 8px;
+		border-radius: 50%;
+		background: var(--rc);
 	}
 	.chip.on {
-		border-color: var(--rc, #fff);
-		color: #fff;
-		background: color-mix(in oklab, var(--rc, #fff) 20%, transparent);
+		border-color: rgb(238 240 245 / 0.35);
+		color: var(--fg);
 	}
-	.chip.done::after {
-		content: ' ★';
-		color: #ffd25a;
+	.chip.done b::after {
+		content: ' ✓';
+		color: var(--accent);
 	}
 	.ctl {
 		display: flex;
@@ -252,53 +270,71 @@
 	}
 	.seg {
 		display: inline-flex;
-		background: rgb(255 255 255 / 0.07);
-		border-radius: 12px;
-		padding: 3px;
+		background: var(--raised);
+		border-radius: 10px;
+		padding: 2px;
 	}
 	.seg button,
 	.favbtn {
 		all: unset;
 		cursor: pointer;
-		padding: 7px 12px;
-		border-radius: 9px;
-		font-weight: 700;
+		display: inline-flex;
+		align-items: center;
+		gap: 6px;
+		height: 32px;
+		padding: 0 12px;
+		border-radius: 8px;
 		font-size: 13px;
 		color: var(--sub);
+		transition: background-color 0.15s var(--ease), color 0.15s var(--ease);
 	}
 	.seg button.on {
-		background: #fff;
-		color: #141a33;
+		background: var(--fg);
+		color: var(--bg);
 	}
 	.favbtn {
-		background: rgb(255 255 255 / 0.07);
-		border-radius: 12px;
+		height: 36px;
+		background: var(--raised);
+		border-radius: 10px;
 	}
 	.favbtn.on {
-		background: #ff4d7a;
-		color: #fff;
+		color: #ff8a8f;
+	}
+	select {
+		height: 36px;
 	}
 	select,
-	input {
+	.search {
 		font: inherit;
 		font-size: 14px;
-		color: #fff;
-		background: rgb(255 255 255 / 0.07);
-		border: 1px solid rgb(255 255 255 / 0.12);
-		border-radius: 12px;
-		padding: 8px 10px;
+		color: var(--fg);
+		background: var(--raised);
+		border: 1px solid var(--line);
+		border-radius: 10px;
+		padding: 0 12px;
 	}
 	select option {
-		color: #141a33;
+		color: #111827;
 	}
-	input {
-		flex: 1 1 200px;
+	.search {
+		flex: 1 1 220px;
 		min-width: 0;
+		height: 36px;
+		display: flex;
+		align-items: center;
+		gap: 8px;
+		color: var(--muted);
+	}
+	.search input {
+		all: unset;
+		flex: 1;
+		min-width: 0;
+		color: var(--fg);
 	}
 	.grid {
 		display: grid;
 		grid-template-columns: repeat(auto-fill, minmax(min(30%, 112px), 1fr));
-		gap: 10px;
+		gap: 12px;
 	}
 	.sentinel {
 		height: 1px;

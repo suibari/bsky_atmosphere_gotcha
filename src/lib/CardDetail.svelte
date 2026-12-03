@@ -7,12 +7,15 @@
 	import { save, toggleFav } from './save.svelte';
 	import { sfx, vibrate } from './sound';
 	import { shareUrl } from './share';
+	import ArrowUpRight from '@lucide/svelte/icons/arrow-up-right';
+	import Heart from '@lucide/svelte/icons/heart';
 
 	let {
 		app,
 		total,
 		isNew = false,
 		preview = false,
+		revealed = false,
 		onclose,
 		children
 	}: {
@@ -20,6 +23,7 @@
 		total: number;
 		isNew?: boolean;
 		preview?: boolean; // 共有リンクから来たとき：持っていなくても表を見せる
+		revealed?: boolean; // 図鑑の検索で当たった未入手カード：グレーで中身を見せる
 		onclose: () => void;
 		children?: import('svelte').Snippet;
 	} = $props();
@@ -36,38 +40,53 @@
 
 <svelte:window onkeydown={key} />
 
-<div class="ov" role="dialog" aria-modal="true" aria-label={owned ? app.name : t('unknown')}>
+<div class="ov" role="dialog" aria-modal="true" aria-label={owned || preview || revealed ? app.name : t('unknown')}>
 	<button class="bg" type="button" aria-label={t('close')} onclick={onclose}></button>
 	<div class="box">
-		{#if owned || preview}
-			<Card {app} {total} {isNew} sway />
+		{#if owned || preview || revealed}
+			<div class="cardw" class:dim={!owned && revealed}>
+				<Card {app} {total} {isNew} sway={!!owned || preview} />
+			</div>
 			<div class="info">
 				<div class="row">
-					<span>{owned ? `${t('owned')} ×${owned.c}` : t('notOwnedYet')}</span>
+					<span class="own">{owned ? `${t('owned')} ×${owned.c}` : t('notOwnedPreview')}</span>
 					{#if owned}<button
-						type="button"
-						class="fav"
-						class:on={fav}
-						aria-pressed={fav}
-						onclick={() => {
-							toggleFav(app.id);
-							sfx.soft();
-							vibrate(8);
-						}}>♥ {t('fav')}</button
-					>{/if}
+							type="button"
+							class="fav"
+							class:on={fav}
+							aria-pressed={fav}
+							onclick={() => {
+								toggleFav(app.id);
+								sfx.soft();
+								vibrate(8);
+							}}
+							><Heart size={16} strokeWidth={1.5} fill={fav ? 'currentColor' : 'none'} aria-hidden="true" />{t('fav')}</button
+						>{/if}
 				</div>
 				<div class="acts">
 					{#if app.url}
-						<a class="btn primary" href={app.url} target="_blank" rel="noopener">{t('openApp')} ↗</a>
-					{/if}
-					{#if dev}
-						<a class="btn" href={dev} target="_blank" rel="noopener"
-							>{t('developer')}{app.devHandle ? ` @${app.devHandle}` : ''} ↗</a
+						<a class="btn primary" href={app.url} target="_blank" rel="noopener"
+							>{t('openApp')}<ArrowUpRight size={16} strokeWidth={1.5} aria-hidden="true" /></a
 						>
 					{/if}
-					<a class="btn" href={shareUrl(app)} target="_blank" rel="noopener">{t('share')} ↗</a>
+					<div class="pair">
+						{#if dev}
+							<a class="btn" href={dev} target="_blank" rel="noopener"
+								><span class="tx">{t('developer')}{app.devHandle ? ` @${app.devHandle}` : ''}</span><ArrowUpRight
+									size={16}
+									strokeWidth={1.5}
+									aria-hidden="true"
+								/></a
+							>
+						{/if}
+						{#if owned}
+							<a class="btn" href={shareUrl(app)} target="_blank" rel="noopener"
+								>{t('share')}<ArrowUpRight size={16} strokeWidth={1.5} aria-hidden="true" /></a
+							>
+						{/if}
+					</div>
 				</div>
-				{#if app.links.length}
+				{#if app.links.filter((l) => l.url !== app.url).length}
 					<div class="links">
 						{#each app.links.filter((l) => l.url !== app.url) as l (l.url)}
 							<a href={l.url} target="_blank" rel="noopener">{l.label}</a>
@@ -76,7 +95,7 @@
 				{/if}
 				<dl class="meta">
 					<dt>{t('usersLong')}</dt>
-					<dd>{app.users ? formatUsers(app.users, i18n.locale) : t('noUsersData')}</dd>
+					<dd class="n">{app.users ? formatUsers(app.users, i18n.locale) : t('noUsersData')}</dd>
 					{#if app.prefix}<dt>{t('lexicon')}</dt>
 						<dd><code>{app.prefix}.*</code></dd>{/if}
 					<dt>{t('sources')}</dt>
@@ -106,13 +125,17 @@
 		all: unset;
 		position: fixed;
 		inset: 0;
-		background: rgb(6 9 24 / 0.82);
-		backdrop-filter: blur(6px);
-		animation: fade 0.2s;
+		background: rgb(7 8 13 / 0.92);
+		backdrop-filter: blur(4px);
+		transition: opacity 0.2s var(--ease);
 	}
-	@keyframes fade {
-		from {
+	@starting-style {
+		.bg {
 			opacity: 0;
+		}
+		.box {
+			opacity: 0;
+			transform: translateY(12px);
 		}
 	}
 	.box {
@@ -120,83 +143,118 @@
 		display: flex;
 		flex-direction: column;
 		align-items: center;
-		gap: 14px;
+		gap: 16px;
 		width: min(100%, 380px);
-		animation: up 0.35s cubic-bezier(0.2, 1.3, 0.4, 1);
+		transition:
+			opacity 0.3s var(--ease),
+			transform 0.3s var(--ease);
 	}
-	@keyframes up {
-		from {
-			transform: translateY(30px) scale(0.92);
-			opacity: 0;
-		}
+	.cardw.dim {
+		filter: grayscale(1) brightness(0.7);
 	}
 	.info {
 		width: 100%;
 		display: flex;
 		flex-direction: column;
-		gap: 10px;
-		color: #e6ebf7;
+		gap: 12px;
 	}
 	.row {
 		display: flex;
 		justify-content: space-between;
 		align-items: center;
-		font-weight: 700;
+		min-height: 32px;
+	}
+	.own {
+		font-family: var(--mono);
+		font-size: 13px;
+		color: var(--sub);
 	}
 	.fav {
 		all: unset;
 		cursor: pointer;
-		padding: 6px 12px;
-		border-radius: 99px;
-		background: rgb(255 255 255 / 0.08);
-		color: #b8c0d6;
-		font-weight: 700;
-		font-size: 14px;
+		display: inline-flex;
+		align-items: center;
+		gap: 6px;
+		height: 32px;
+		padding: 0 12px;
+		border-radius: 8px;
+		background: var(--raised);
+		border: 1px solid var(--line);
+		color: var(--sub);
+		font-size: 13px;
+		transition: color 0.15s var(--ease);
 	}
 	.fav.on {
-		background: #ff4d7a;
-		color: #fff;
+		color: #ff8a8f;
 	}
 	.acts {
 		display: grid;
+		gap: 8px;
+	}
+	.pair {
+		display: grid;
+		grid-template-columns: repeat(auto-fit, minmax(0, 1fr));
 		gap: 8px;
 	}
 	.btn {
 		all: unset;
 		box-sizing: border-box;
 		cursor: pointer;
-		text-align: center;
-		padding: 12px 16px;
-		border-radius: 14px;
-		background: rgb(255 255 255 / 0.1);
-		color: #fff;
-		font-weight: 700;
+		display: inline-flex;
+		align-items: center;
+		justify-content: center;
+		gap: 6px;
+		height: 44px;
+		padding: 0 16px;
+		border-radius: 10px;
+		background: var(--raised);
+		border: 1px solid var(--line);
+		color: var(--fg);
+		font-size: 14px;
+		min-width: 0;
+		transition: background-color 0.15s var(--ease);
+	}
+	.btn .tx {
 		overflow: hidden;
 		text-overflow: ellipsis;
 		white-space: nowrap;
 	}
 	.btn:hover {
-		background: rgb(255 255 255 / 0.16);
+		background: #222735;
+	}
+	.btn:active {
+		transform: scale(0.98);
 	}
 	.btn.primary {
-		background: linear-gradient(180deg, #3fa9ff, #1f6fe0);
-		box-shadow: 0 4px 0 #154a9c;
+		background: var(--accent);
+		border-color: transparent;
+		color: var(--accent-ink);
+	}
+	.btn.primary:hover {
+		background: #6aeab2;
 	}
 	.btn.close {
 		width: 100%;
+		background: transparent;
 	}
 	.links {
 		display: flex;
 		flex-wrap: wrap;
-		gap: 6px;
+		gap: 8px;
 	}
 	.links a {
-		color: #9fd3ff;
+		color: var(--sub);
 		font-size: 13px;
-		padding: 4px 10px;
-		border: 1px solid rgb(159 211 255 / 0.35);
-		border-radius: 99px;
+		height: 28px;
+		display: inline-flex;
+		align-items: center;
+		padding: 0 10px;
+		border: 1px solid var(--line);
+		border-radius: 6px;
 		text-decoration: none;
+	}
+	.links a:hover {
+		color: var(--fg);
 	}
 	.meta {
 		display: grid;
@@ -204,22 +262,23 @@
 		gap: 4px 12px;
 		margin: 0;
 		font-size: 13px;
-		color: #aab3cb;
+		color: var(--muted);
 	}
 	.meta dd {
 		margin: 0;
-		color: #e6ebf7;
+		color: var(--sub);
 		overflow-wrap: anywhere;
 	}
+	.meta .n,
 	code {
+		font-family: var(--mono);
 		font-size: 12px;
 	}
 	.silw {
 		width: min(52vw, 200px);
 	}
 	.not {
-		color: #aab3cb;
+		color: var(--sub);
 		margin: 0;
-		font-weight: 700;
 	}
 </style>

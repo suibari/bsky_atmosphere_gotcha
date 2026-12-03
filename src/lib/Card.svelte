@@ -137,7 +137,7 @@
 		background: linear-gradient(135deg, #9fdcff, #2f8fe0 45%, #c9ecff 60%, #2a76c2);
 	}
 	.r-SR {
-		background: linear-gradient(135deg, #e3d1ff, #8a55f0 40%, #f1e7ff 58%, #6d3fd0);
+		background: linear-gradient(135deg, #c8f7e2, #1fa874 40%, #e6fff3 58%, #138a5e);
 	}
 	.r-SSR {
 		background: linear-gradient(135deg, #fff1b8, #d9971c 35%, #fff6cf 52%, #b8770d 70%, #ffe08a);
@@ -205,7 +205,7 @@
 	.name {
 		flex: 1;
 		min-width: 0;
-		font-weight: 900;
+		font-weight: 700;
 		font-size: 6.4cqw;
 		line-height: 1.15;
 		white-space: nowrap;
@@ -225,11 +225,11 @@
 		background: linear-gradient(135deg, #e7a51f, #b8770d);
 	}
 	.r-UR .badge {
-		background: linear-gradient(90deg, #ff5fa2, #ffae4f, #4fc8ff, #9a6bff);
+		background: #d9435a;
 	}
 	.r-LR .badge {
-		background: linear-gradient(90deg, #1a1f33, #4b3d7a);
-		color: #ffe9a8;
+		background: #0b0d14;
+		color: #fff1c4;
 	}
 	.art {
 		position: relative;
@@ -270,16 +270,9 @@
 		font-family: 'Dela Gothic One', sans-serif;
 		font-size: 4.2cqw;
 		color: #fff;
-		background: #ff3d5a;
+		background: #e5484d;
 		padding: 0.4cqw 2.2cqw;
 		border-radius: 1.4cqw;
-		box-shadow: 0 1cqw 2cqw rgb(255 61 90 / 0.5);
-		animation: pop 0.9s ease-in-out infinite alternate;
-	}
-	@keyframes pop {
-		to {
-			transform: scale(1.08);
-		}
 	}
 	.type {
 		font-size: 3.6cqw;
@@ -409,8 +402,7 @@
 	@media (prefers-reduced-motion: reduce) {
 		.card.sway,
 		.r-LR,
-		.sparkle,
-		.new {
+		.sparkle {
 			animation: none;
 		}
 	}

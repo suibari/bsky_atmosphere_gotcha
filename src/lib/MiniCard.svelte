@@ -1,6 +1,7 @@
 <script lang="ts">
 	// 小さいカード（10 連・図鑑）。down=裏向き、sil=未入手のシルエット
 	import AppIcon from './AppIcon.svelte';
+	import Heart from '@lucide/svelte/icons/heart';
 	import { formatUsers, padNo, RARITY_CONF, type App } from './data';
 	import { i18n, t } from './i18n.svelte';
 
@@ -9,6 +10,7 @@
 		total,
 		down = false,
 		sil = false,
+		dim = false,
 		count = 0,
 		isNew = false,
 		fav = false,
@@ -19,6 +21,7 @@
 		total: number;
 		down?: boolean;
 		sil?: boolean;
+		dim?: boolean; // 未入手だが検索で当たった：名前は見せてグレーに
 		count?: number;
 		isNew?: boolean;
 		fav?: boolean;
@@ -37,7 +40,7 @@
 	aria-label={sil ? `${app.rarity} ${t('unknown')}` : `${app.rarity} ${app.name}`}
 >
 	<span class="inner">
-		<span class="front" class:sil>
+		<span class="front" class:sil class:dim>
 			<span class="art"><AppIcon {app} hidden={sil} /></span>
 			<span class="name">{sil ? t('unknown') : app.name}</span>
 			<span class="meta">
@@ -47,7 +50,7 @@
 			<span class="no">{padNo(app.no, total)}</span>
 			{#if isNew}<span class="new">NEW</span>{/if}
 			{#if count > 1}<span class="count">×{count}</span>{/if}
-			{#if fav}<span class="fav" aria-label={t('fav')}>♥</span>{/if}
+			{#if fav}<span class="fav" aria-label={t('fav')}><Heart size="70%" fill="currentColor" strokeWidth={0} /></span>{/if}
 			{#if !sil && (app.rarity === 'SR' || app.rarity === 'SSR' || app.rarity === 'UR' || app.rarity === 'LR')}<span
 					class="holo"
 				></span>{/if}
@@ -68,7 +71,7 @@
 		-webkit-tap-highlight-color: transparent;
 	}
 	.mini:focus-visible {
-		outline: 2px solid #fff;
+		outline: 2px solid var(--accent);
 		outline-offset: 2px;
 		border-radius: 8px;
 	}
@@ -78,13 +81,13 @@
 		width: 100%;
 		height: 100%;
 		transform-style: preserve-3d;
-		transition: transform 0.45s cubic-bezier(0.3, 1.4, 0.5, 1);
+		transition: transform 0.45s var(--ease);
 	}
 	.down .inner {
 		transform: rotateY(180deg);
 	}
-	.mini:not(.down):hover .inner {
-		transform: translateY(-3px) rotateX(6deg);
+	.mini:not(.down):active .inner {
+		transform: scale(0.97);
 	}
 	.front,
 	.back {
@@ -128,6 +131,10 @@
 		border-radius: 7cqw;
 		box-shadow: none;
 		opacity: 0.85;
+	}
+	.front.dim {
+		filter: grayscale(1) brightness(0.6);
+		box-shadow: none;
 	}
 	.art {
 		display: block;
@@ -189,10 +196,9 @@
 		font-family: 'Dela Gothic One', sans-serif;
 		font-size: 9cqw;
 		color: #fff;
-		background: #ff3d5a;
+		background: #e5484d;
 		padding: 0 4cqw;
 		border-radius: 3cqw;
-		box-shadow: 0 1cqw 3cqw rgb(255 61 90 / 0.6);
 	}
 	.count {
 		position: absolute;
@@ -210,9 +216,13 @@
 		position: absolute;
 		left: 6cqw;
 		bottom: 22cqw;
-		color: #ff4d7a;
-		font-size: 11cqw;
-		text-shadow: 0 0 2px #fff;
+		color: #e5484d;
+		width: 12cqw;
+		height: 12cqw;
+		display: grid;
+		place-items: center;
+		background: #fff;
+		border-radius: 50%;
 	}
 	.holo {
 		position: absolute;
@@ -243,32 +253,26 @@
 	.back {
 		transform: rotateY(180deg);
 		background:
-			radial-gradient(circle at 50% 50%, rgb(255 255 255 / 0.12), transparent 60%),
-			repeating-linear-gradient(45deg, rgb(255 255 255 / 0.04) 0 4cqw, transparent 4cqw 8cqw),
-			linear-gradient(160deg, #1b2a6b, #0d1433 60%, #2a1640);
+			linear-gradient(180deg, #05060a, #0b1322);
 		border: 4cqw solid #e8ecf5;
 		box-shadow: 0 2cqw 6cqw rgb(0 0 0 / 0.4);
 		display: grid;
 		place-items: center;
 	}
+	/* カード裏：大気の弧 */
 	.mark {
-		width: 46%;
-		aspect-ratio: 1;
-		border-radius: 50%;
-		border: 6cqw solid rgb(255 255 255 / 0.85);
-		box-shadow: 0 0 10cqw rgb(120 190 255 / 0.6);
-		position: relative;
-	}
-	.mark::after {
-		content: '';
 		position: absolute;
-		right: -14cqw;
-		top: 20%;
-		width: 10cqw;
-		height: 46%;
-		border-right: 6cqw solid rgb(255 255 255 / 0.85);
-		border-bottom: 6cqw solid rgb(255 255 255 / 0.85);
-		border-radius: 0 0 10cqw 0;
+		left: 50%;
+		top: 58%;
+		width: 170%;
+		aspect-ratio: 1;
+		translate: -50% 0;
+		border-radius: 50%;
+		background: #08111d;
+		box-shadow:
+			0 0 0 1.4cqw rgb(150 215 255 / 0.9),
+			0 -3cqw 8cqw 1cqw rgb(108 196 255 / 0.45),
+			0 -10cqw 16cqw 2cqw rgb(82 227 164 / 0.18);
 	}
 	/* めくる前のため（SR 以上）：裏面がレア度の色で光る */
 	.glow .back {

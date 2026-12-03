@@ -5,7 +5,7 @@
 		color = '#9fdcff',
 		power = 0,
 		count = 0,
-		label = 'ATMOSPHERE'
+		label = 'Atmosphere'
 	}: {
 		state?: 'idle' | 'charge' | 'peak' | 'tear';
 		color?: string;
@@ -19,13 +19,12 @@
 	<div class="bag">
 		<div class="crimp top"></div>
 		<div class="body">
-			<div class="sheen"></div>
-			<div class="orbit"><span></span></div>
+			<div class="limb"></div>
 			<div class="logo">
 				<span class="l1">{label}</span>
 				<span class="l2">Gotcha!</span>
 			</div>
-			<div class="count">{count} CARDS</div>
+			<div class="count">{count} cards</div>
 			<div class="seam"></div>
 		</div>
 		<div class="crimp bottom"></div>
@@ -38,25 +37,13 @@
 		position: relative;
 		width: min(56vw, 230px);
 		aspect-ratio: 0.66;
-		filter: drop-shadow(0 18px 30px rgb(0 0 0 / 0.5));
+		filter: drop-shadow(0 16px 24px rgb(0 0 0 / 0.5));
 	}
 	.bag {
 		position: absolute;
 		inset: 0;
 		display: flex;
 		flex-direction: column;
-	}
-	.s-idle .bag {
-		animation: float 3.2s ease-in-out infinite;
-	}
-	@keyframes float {
-		0%,
-		100% {
-			transform: translateY(0) rotate(-2deg);
-		}
-		50% {
-			transform: translateY(-10px) rotate(2deg);
-		}
 	}
 	.s-charge .bag,
 	.s-peak .bag {
@@ -102,60 +89,34 @@
 		transform: scaleY(-1) translate(40px, 80px) rotate(-25deg);
 		opacity: 0;
 	}
+	/* 黒い宇宙と、下から覗く地球の縁（薄い大気の弧とオーロラ） */
 	.body {
 		position: relative;
 		flex: 1;
 		overflow: hidden;
 		background:
-			radial-gradient(120% 70% at 50% 110%, #ff8a5c 0%, #ff5f7e 25%, transparent 55%),
-			radial-gradient(90% 60% at 20% 10%, #5fd0ff 0%, transparent 60%),
-			linear-gradient(170deg, #1d3a9e 0%, #121f5c 45%, #3a1b62 100%);
-		border-left: 2px solid rgb(255 255 255 / 0.25);
-		border-right: 2px solid rgb(0 0 0 / 0.25);
+			radial-gradient(1px 1px at 18% 14%, #fff 50%, transparent 51%),
+			radial-gradient(1px 1px at 76% 22%, #fff 50%, transparent 51%),
+			radial-gradient(1px 1px at 58% 8%, rgb(255 255 255 / 0.7) 50%, transparent 51%),
+			radial-gradient(1px 1px at 30% 34%, rgb(255 255 255 / 0.6) 50%, transparent 51%),
+			radial-gradient(1px 1px at 86% 44%, rgb(255 255 255 / 0.7) 50%, transparent 51%),
+			linear-gradient(180deg, #05060a 0%, #0a0f1c 100%);
+		border-left: 1px solid rgb(255 255 255 / 0.18);
+		border-right: 1px solid rgb(0 0 0 / 0.3);
 	}
-	.sheen {
-		position: absolute;
-		inset: -50%;
-		background: linear-gradient(
-			105deg,
-			transparent 40%,
-			rgb(255 255 255 / 0.05) 45%,
-			rgb(255 255 255 / 0.35) 50%,
-			rgb(255 255 255 / 0.05) 55%,
-			transparent 60%
-		);
-		animation: sheen 3.5s ease-in-out infinite;
-	}
-	@keyframes sheen {
-		from {
-			transform: translateX(-40%);
-		}
-		to {
-			transform: translateX(40%);
-		}
-	}
-	.orbit {
+	.limb {
 		position: absolute;
 		left: 50%;
-		top: 40%;
-		width: 74%;
+		top: 66%;
+		width: 220%;
 		aspect-ratio: 1;
-		translate: -50% -50%;
+		translate: -50% 0;
 		border-radius: 50%;
-		border: 2px solid rgb(255 255 255 / 0.25);
-		transform: rotateX(68deg);
-	}
-	.orbit span {
-		position: absolute;
-		inset: 12%;
-		border-radius: 50%;
-		border: 2px dashed rgb(255 255 255 / 0.3);
-		animation: rot 14s linear infinite;
-	}
-	@keyframes rot {
-		to {
-			transform: rotate(360deg);
-		}
+		background: radial-gradient(circle at 50% 30%, #12324a 0%, #0a1a2a 35%, #050a12 60%);
+		box-shadow:
+			0 0 0 2px rgb(150 215 255 / 0.9),
+			0 -4px 10px 2px rgb(108 196 255 / 0.55),
+			0 -18px 36px 6px rgb(82 227 164 / 0.22);
 	}
 	.logo {
 		position: absolute;
@@ -164,40 +125,32 @@
 		flex-direction: column;
 		align-items: center;
 		justify-content: center;
-		gap: 2px;
-		color: #fff;
+		gap: 4px;
+		color: var(--fg, #eef0f5);
 		text-align: center;
-		margin-top: -14%;
+		margin-top: -24%;
 	}
 	.l1 {
 		font-family: 'Zen Kaku Gothic New', sans-serif;
-		font-weight: 900;
-		letter-spacing: 0.32em;
-		font-size: clamp(10px, 3.3vw, 13px);
-		opacity: 0.85;
-		padding-left: 0.32em;
+		font-weight: 500;
+		font-size: clamp(12px, 3.6vw, 14px);
+		color: #a3d8ff;
 	}
 	.l2 {
 		font-family: 'Dela Gothic One', sans-serif;
-		font-size: clamp(30px, 11vw, 46px);
+		font-size: clamp(30px, 11vw, 44px);
 		line-height: 1;
-		background: linear-gradient(180deg, #fff 30%, #ffd8a8);
-		-webkit-background-clip: text;
-		background-clip: text;
-		color: transparent;
-		filter: drop-shadow(0 3px 0 #ff5f7e) drop-shadow(0 6px 10px rgb(0 0 0 / 0.4));
-		transform: rotate(-6deg);
+		color: #f4f6fa;
 	}
 	.count {
 		position: absolute;
-		bottom: 9%;
+		bottom: 8%;
 		left: 0;
 		right: 0;
 		text-align: center;
-		color: rgb(255 255 255 / 0.85);
-		font-family: 'Dela Gothic One', sans-serif;
-		font-size: clamp(10px, 3vw, 12px);
-		letter-spacing: 0.2em;
+		color: rgb(238 240 245 / 0.7);
+		font-family: 'IBM Plex Mono', monospace;
+		font-size: 12px;
 	}
 	/* 上の縁から漏れる光 */
 	.seam {
@@ -244,10 +197,12 @@
 	.s-tear .leak {
 		opacity: 0.9;
 	}
+	@keyframes rot {
+		to {
+			transform: rotate(360deg);
+		}
+	}
 	@media (prefers-reduced-motion: reduce) {
-		.s-idle .bag,
-		.sheen,
-		.orbit span,
 		.leak {
 			animation: none;
 		}

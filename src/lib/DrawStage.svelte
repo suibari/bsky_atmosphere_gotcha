@@ -11,6 +11,7 @@
 	import { REVEAL_VIB, sfx, vibrate } from './sound';
 	import { confetti } from './confetti';
 	import { composeUrl, shareUrl } from './share';
+	import ArrowUpRight from '@lucide/svelte/icons/arrow-up-right';
 
 	let {
 		apps,
@@ -312,11 +313,11 @@
 				<div class="acts">
 					<div class="links">
 						{#if single.url}<a class="btn primary" href={single.url} target="_blank" rel="noopener"
-								>{t('openApp')} ↗</a
+								>{t('openApp')}<ArrowUpRight size={16} strokeWidth={1.5} aria-hidden="true" /></a
 							>{/if}
-						{#if singleDev}<a class="btn" href={singleDev} target="_blank" rel="noopener">{t('developer')} ↗</a
+						{#if singleDev}<a class="btn" href={singleDev} target="_blank" rel="noopener">{t('developer')}<ArrowUpRight size={16} strokeWidth={1.5} aria-hidden="true" /></a
 							>{/if}
-						<a class="btn" href={shareUrl(single)} target="_blank" rel="noopener">{t('share')} ↗</a>
+						<a class="btn" href={shareUrl(single)} target="_blank" rel="noopener">{t('share')}<ArrowUpRight size={16} strokeWidth={1.5} aria-hidden="true" /></a>
 					</div>
 					<div class="main">
 						<button type="button" class="btn big" onclick={again}>{t('again1')}</button>
@@ -358,7 +359,7 @@
 						<button type="button" class="btn big" onclick={again}>{t('again10')}</button>
 						<button type="button" class="btn ghost" onclick={onclose}>{t('close')}</button>
 					</div>
-					<a class="btn small" href={share10()} target="_blank" rel="noopener">{t('share')} ↗</a>
+					<a class="btn small" href={share10()} target="_blank" rel="noopener">{t('share')}<ArrowUpRight size={16} strokeWidth={1.5} aria-hidden="true" /></a>
 				</div>
 			{:else}
 				<button type="button" class="btn ghost reveal" onclick={revealAll}>{t('openAll')}</button>
@@ -382,7 +383,7 @@
 		place-items: center;
 		background:
 			radial-gradient(circle at 50% 45%, color-mix(in oklab, var(--glow) 22%, transparent), transparent 55%),
-			rgb(5 8 22 / 0.94);
+			rgb(7 8 13 / 0.95);
 		backdrop-filter: blur(8px);
 		overflow: hidden auto;
 		transition:
@@ -462,7 +463,6 @@
 		bottom: calc(28px + env(safe-area-inset-bottom));
 		color: rgb(255 255 255 / 0.5);
 		font-size: 13px;
-		font-weight: 700;
 		pointer-events: none;
 		margin: 0;
 	}
@@ -545,7 +545,7 @@
 		position: absolute;
 		inset: 0;
 		border-radius: 14px;
-		background: linear-gradient(160deg, #1b2a6b, #0d1433 60%, #2a1640);
+		background: linear-gradient(180deg, #05060a, #0b1322);
 		border: 10px solid #e8ecf5;
 		pointer-events: none;
 		animation: cover 0.6s steps(1) forwards;
@@ -575,53 +575,70 @@
 		animation: fade 0.3s;
 	}
 	.links {
-		display: flex;
-		flex-wrap: wrap;
+		display: grid;
+		grid-template-columns: 1fr 1fr;
 		gap: 8px;
-		justify-content: center;
+	}
+	.links .primary {
+		grid-column: 1 / -1;
+	}
+	.links .btn:only-child,
+	.links .btn:last-child:nth-child(2) {
+		grid-column: 1 / -1;
 	}
 	.main {
 		display: grid;
 		grid-template-columns: 2fr 1fr;
-		gap: 10px;
+		gap: 8px;
 	}
 	.btn {
 		all: unset;
 		box-sizing: border-box;
 		cursor: pointer;
-		text-align: center;
-		padding: 10px 14px;
-		border-radius: 14px;
-		background: rgb(255 255 255 / 0.12);
-		color: #fff;
-		font-weight: 700;
-		font-size: 14px;
+		display: inline-flex;
+		align-items: center;
+		justify-content: center;
+		gap: 6px;
+		height: 40px;
+		padding: 0 12px;
+		border-radius: 10px;
+		background: var(--raised);
+		border: 1px solid var(--line);
+		color: var(--fg);
+		font-size: 13px;
+		white-space: nowrap;
 		-webkit-tap-highlight-color: transparent;
+		transition: background-color 0.15s var(--ease);
 	}
 	.btn:hover {
-		background: rgb(255 255 255 / 0.18);
+		background: #222735;
+	}
+	.btn:active {
+		transform: scale(0.98);
 	}
 	.btn.primary {
-		background: linear-gradient(180deg, #3fa9ff, #1f6fe0);
+		background: var(--fg);
+		color: var(--bg);
+		border-color: transparent;
 	}
 	.btn.big {
-		font-family: 'Dela Gothic One', sans-serif;
-		font-size: 20px;
-		padding: 14px;
-		background: linear-gradient(180deg, #ff9a5c, #ff4f6d);
-		box-shadow: 0 5px 0 #b02a49;
+		height: 52px;
+		font-size: 17px;
+		font-weight: 700;
+		background: var(--accent);
+		color: var(--accent-ink);
+		border-color: transparent;
 	}
-	.btn.big:active {
-		transform: translateY(3px);
-		box-shadow: 0 2px 0 #b02a49;
+	.btn.big:hover {
+		background: #6aeab2;
 	}
 	.btn.ghost {
+		height: 52px;
 		background: transparent;
-		border: 2px solid rgb(255 255 255 / 0.3);
 	}
 	.btn.small {
 		align-self: center;
-		font-size: 13px;
+		height: 36px;
 	}
 	.multi {
 		position: relative;
@@ -640,7 +657,7 @@
 		width: 100%;
 		display: grid;
 		grid-template-columns: repeat(5, 1fr);
-		gap: clamp(6px, 2vw, 14px);
+		gap: clamp(8px, 2vw, 16px);
 	}
 	.slot {
 		animation: deal 0.45s cubic-bezier(0.2, 1.3, 0.4, 1) both;
@@ -654,6 +671,7 @@
 	}
 	.reveal {
 		min-width: 160px;
+		height: 44px;
 	}
 	@media (prefers-reduced-motion: reduce) {
 		.stage.shaking,

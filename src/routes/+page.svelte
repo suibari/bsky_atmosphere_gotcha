@@ -11,6 +11,11 @@
 	import { i18n, t } from '../lib/i18n.svelte';
 	import { recordDraws, save } from '../lib/save.svelte';
 	import { sfx, unlockAudio, vibrate } from '../lib/sound';
+	import ChevronDown from '@lucide/svelte/icons/chevron-down';
+	import Ellipsis from '@lucide/svelte/icons/ellipsis';
+	import Layers from '@lucide/svelte/icons/layers';
+	import LayoutGrid from '@lucide/svelte/icons/layout-grid';
+	import X from '@lucide/svelte/icons/x';
 
 	type Tab = 'gacha' | 'zukan' | 'more';
 	let tab = $state<Tab>('gacha');
@@ -18,7 +23,7 @@
 	let error = $state(false);
 	let groups = $state.raw<Groups | null>(null);
 	let draw = $state<{ apps: App[]; news: boolean[]; key: number } | null>(null);
-	let detail = $state<{ app: App; preview: boolean } | null>(null);
+	let detail = $state<{ app: App; preview: boolean; revealed?: boolean } | null>(null);
 	let showRates = $state(false);
 	let newsDismissed = $state(false);
 	let dbg: string[] = [];
@@ -90,7 +95,7 @@
 		if (!catalog) return [[], []] as App[][];
 		const pool = catalog.apps.filter((a) => a.icon);
 		const pick = (seed: number) =>
-			Array.from({ length: 14 }, (_, i) => pool[(i * 37 + seed * 101) % pool.length]);
+			Array.from({ length: 16 }, (_, i) => pool[(i * 37 + seed * 101) % pool.length]);
 		return [pick(1), pick(7)];
 	});
 
@@ -103,14 +108,14 @@
 
 <div class="app">
 	<header class="top">
-		<button type="button" class="logo" onclick={() => setTab('gacha')} aria-label="Atmosphere Gotcha!">
-			<span class="lg1">Atmosphere</span>
-			<span class="lg2">Gotcha!</span>
+		<button type="button" class="logo" onclick={() => setTab('gacha')}>
+			<span class="arc" aria-hidden="true"></span>
+			Atmosphere Gotcha!
 		</button>
 		{#if catalog}
 			<button type="button" class="prog" onclick={() => setTab('zukan')}>
 				<span>{t('collected')}</span>
-				<b>{have}</b>/<span>{total}</span>
+				<span class="pn"><b>{have}</b> / {total}</span>
 			</button>
 		{/if}
 	</header>
@@ -120,7 +125,7 @@
 			<p class="center">{t('loadError')}</p>
 		{:else if !catalog}
 			<div class="center loading">
-				<div class="spinner"></div>
+				<div class="spinner" aria-hidden="true"></div>
 				<p>{t('loading')}</p>
 			</div>
 		{:else if tab === 'gacha'}
@@ -132,11 +137,11 @@
 						<span class="nicons">
 							{#each added.slice(0, 5) as a (a.id)}<span class="ni"><AppIcon app={a} hidden={!save.owned[a.id]} /></span>{/each}
 						</span>
-						<button type="button" class="nx" onclick={dismissNews} aria-label={t('close')}>×</button>
+						<button type="button" class="nx" onclick={dismissNews} aria-label={t('close')}><X size={16} strokeWidth={1.5} /></button>
 					</div>
 				{/if}
 
-				<div class="stagearea">
+				<div class="scene">
 					<div class="stream" aria-hidden="true">
 						{#each stream as row, ri (ri)}
 							<div class="row" class:rev={ri === 1}>
@@ -148,6 +153,7 @@
 							</div>
 						{/each}
 					</div>
+					<div class="earth" aria-hidden="true"></div>
 					<button type="button" class="packbtn" onclick={() => pull(1)} aria-label={t('pull1')}>
 						<Pack count={total} />
 					</button>
@@ -167,11 +173,11 @@
 				</div>
 
 				<div class="stats">
-					<div><span>{t('collected')}</span><b>{pct}%</b></div>
-					<div><span>{t('draws')}</span><b>{save.draws.toLocaleString()}</b></div>
+					<div class="st"><span>{t('collected')}</span><b>{pct}%</b></div>
+					<div class="st"><span>{t('draws')}</span><b>{save.draws.toLocaleString()}</b></div>
 					<button type="button" class="rbtn" onclick={() => ((showRates = !showRates), sfx.soft())} aria-expanded={showRates}>
 						{t('rates')}
-						{showRates ? '▴' : '▾'}
+						<span class="chev" class:open={showRates}><ChevronDown size={16} strokeWidth={1.5} /></span>
 					</button>
 				</div>
 				{#if showRates && rates && groups}
@@ -179,21 +185,19 @@
 						{#each RARITIES as r (r)}
 							{#if groups[r].length}
 								<div class="rr" style:--rc={RARITY_CONF[r].color}>
-									<b>{r}</b>
+									<span class="rk"><i></i>{r}</span>
 									<span class="rp">{rates[r].toFixed(1)}%</span>
 									<span class="rn">{groups[r].length} apps</span>
-									<span class="rm"
-										>{t('users')} ≥ {catalog.rarity.find((x) => x.key === r)?.min.toLocaleString()}</span
-									>
+									<span class="rm">≥ {catalog.rarity.find((x) => x.key === r)?.min.toLocaleString()}</span>
 								</div>
 							{/if}
 						{/each}
-						<p class="rnote">{t('usersNote')} · {t('pull10Note')}</p>
+						<p class="rnote">{t('usersNote')}</p>
 					</div>
 				{/if}
 			</section>
 		{:else if tab === 'zukan'}
-			<Zukan apps={catalog.apps} onopen={(a) => (detail = { app: a, preview: false })} />
+			<Zukan apps={catalog.apps} onopen={(a, revealed) => (detail = { app: a, preview: false, revealed })} />
 		{:else}
 			<More {catalog} {byId} onopen={(a) => (detail = { app: a, preview: false })} />
 		{/if}
@@ -201,15 +205,15 @@
 
 	<nav class="nav" aria-label="menu">
 		<button type="button" class:on={tab === 'gacha'} onclick={() => setTab('gacha')}>
-			<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="2.5" width="14" height="19" rx="3" fill="none" stroke="currentColor" stroke-width="2" /><path d="M12 8l1.2 2.8 2.8 1.2-2.8 1.2L12 16l-1.2-2.8L8 12l2.8-1.2z" fill="currentColor" /></svg>
+			<Layers size={18} strokeWidth={1.5} aria-hidden="true" />
 			{t('tabGacha')}
 		</button>
 		<button type="button" class:on={tab === 'zukan'} onclick={() => setTab('zukan')}>
-			<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="7.5" height="7.5" rx="1.5" fill="none" stroke="currentColor" stroke-width="2" /><rect x="13.5" y="3" width="7.5" height="7.5" rx="1.5" fill="none" stroke="currentColor" stroke-width="2" /><rect x="3" y="13.5" width="7.5" height="7.5" rx="1.5" fill="none" stroke="currentColor" stroke-width="2" /><rect x="13.5" y="13.5" width="7.5" height="7.5" rx="1.5" fill="currentColor" /></svg>
+			<LayoutGrid size={18} strokeWidth={1.5} aria-hidden="true" />
 			{t('tabZukan')}
 		</button>
 		<button type="button" class:on={tab === 'more'} onclick={() => setTab('more')}>
-			<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="5" cy="12" r="2" fill="currentColor" /><circle cx="12" cy="12" r="2" fill="currentColor" /><circle cx="19" cy="12" r="2" fill="currentColor" /></svg>
+			<Ellipsis size={18} strokeWidth={1.5} aria-hidden="true" />
 			{t('tabMore')}
 		</button>
 	</nav>
@@ -231,7 +235,7 @@
 {/if}
 
 {#if detail && catalog}
-	<CardDetail app={detail.app} {total} preview={detail.preview} onclose={() => (detail = null)} />
+	<CardDetail app={detail.app} {total} preview={detail.preview} revealed={detail.revealed} onclose={() => (detail = null)} />
 {/if}
 
 <style>
@@ -245,52 +249,56 @@
 		display: flex;
 		align-items: center;
 		justify-content: space-between;
-		padding: 14px 0 8px;
+		height: 56px;
 		gap: 12px;
 	}
 	.logo {
 		all: unset;
 		cursor: pointer;
-		display: flex;
-		align-items: baseline;
-		gap: 6px;
-		transform: rotate(-3deg);
+		display: inline-flex;
+		align-items: center;
+		gap: 8px;
+		font-size: 17px;
+		font-weight: 700;
+		color: var(--fg);
 	}
-	.lg1 {
-		font-weight: 900;
-		letter-spacing: 0.06em;
-		font-size: 15px;
-		color: #cfe3ff;
-	}
-	.lg2 {
-		font-family: 'Dela Gothic One', sans-serif;
-		font-size: 24px;
-		background: linear-gradient(180deg, #fff 30%, #ffd8a8);
-		-webkit-background-clip: text;
-		background-clip: text;
-		color: transparent;
-		filter: drop-shadow(0 2px 0 #ff5f7e);
+	/* 大気の弧（サイン） */
+	.arc {
+		width: 20px;
+		height: 10px;
+		border: 2px solid var(--atmo);
+		border-bottom: 0;
+		border-radius: 10px 10px 0 0;
+		box-shadow: 0 -2px 0 -0.5px rgb(82 227 164 / 0.6);
 	}
 	.prog {
 		all: unset;
 		cursor: pointer;
+		display: inline-flex;
+		align-items: center;
+		gap: 8px;
+		height: 32px;
+		padding: 0 12px;
+		border-radius: 8px;
+		border: 1px solid var(--line);
 		font-size: 13px;
 		color: var(--sub);
-		background: rgb(255 255 255 / 0.07);
-		padding: 6px 12px;
-		border-radius: 99px;
-		display: flex;
-		gap: 4px;
-		align-items: baseline;
+		transition: background-color 0.15s var(--ease);
 	}
-	.prog b {
-		font-family: 'Dela Gothic One', sans-serif;
-		font-weight: 400;
-		color: #fff;
-		font-size: 16px;
+	.prog:hover {
+		background: var(--raised);
+	}
+	.pn {
+		font-family: var(--mono);
+		font-variant-numeric: tabular-nums;
+		color: var(--muted);
+	}
+	.pn b {
+		font-weight: 500;
+		color: var(--fg);
 	}
 	main {
-		padding-top: 6px;
+		padding-top: 8px;
 	}
 	.center {
 		display: grid;
@@ -300,20 +308,20 @@
 		text-align: center;
 	}
 	.loading {
-		gap: 12px;
+		gap: 16px;
 		align-content: center;
 	}
 	.spinner {
-		width: 46px;
-		aspect-ratio: 63 / 88;
-		border-radius: 6px;
-		background: linear-gradient(160deg, #1b2a6b, #2a1640);
-		border: 3px solid #e8ecf5;
-		animation: flipsp 1s ease-in-out infinite;
+		width: 40px;
+		height: 20px;
+		border: 2px solid var(--atmo);
+		border-bottom: 0;
+		border-radius: 20px 20px 0 0;
+		animation: breathe 1.2s var(--ease) infinite alternate;
 	}
-	@keyframes flipsp {
-		to {
-			transform: rotateY(360deg);
+	@keyframes breathe {
+		from {
+			opacity: 0.3;
 		}
 	}
 	.gacha {
@@ -326,69 +334,104 @@
 		width: 100%;
 		display: flex;
 		align-items: center;
-		gap: 10px;
-		background: linear-gradient(90deg, rgb(255 61 90 / 0.25), rgb(255 255 255 / 0.06));
-		border: 1px solid rgb(255 61 90 / 0.4);
-		border-radius: 14px;
-		padding: 8px 10px;
+		gap: 12px;
+		height: 44px;
+		padding: 0 4px 0 12px;
+		background: var(--card);
+		border: 1px solid var(--line);
+		border-radius: 12px;
 		font-size: 13px;
-		font-weight: 700;
+		color: var(--sub);
 	}
 	.nb {
-		font-family: 'Dela Gothic One', sans-serif;
-		background: #ff3d5a;
-		padding: 0 6px;
-		border-radius: 6px;
-		font-size: 11px;
+		font-family: var(--mono);
+		font-size: 12px;
+		color: #ff8a8f;
 	}
 	.nt {
 		flex: 1;
 		min-width: 0;
+		overflow: hidden;
+		text-overflow: ellipsis;
+		white-space: nowrap;
 	}
 	.nicons {
 		display: flex;
 	}
 	.ni {
-		width: 22px;
-		height: 22px;
+		width: 24px;
+		height: 24px;
 		border-radius: 6px;
 		overflow: hidden;
 		margin-left: -6px;
-		border: 2px solid #1a1f44;
-		font-size: 5px;
+		border: 2px solid var(--card);
+		font-size: 6px;
 	}
 	.nx {
 		all: unset;
 		cursor: pointer;
-		font-size: 18px;
-		color: var(--sub);
-		padding: 0 4px;
-	}
-	.stagearea {
-		position: relative;
-		width: 100%;
 		display: grid;
 		place-items: center;
-		padding: 18px 0 6px;
+		width: 36px;
+		height: 36px;
+		border-radius: 8px;
+		color: var(--muted);
+	}
+	.nx:hover {
+		color: var(--fg);
+	}
+	/* 情景：軌道から見た地球の縁。パックはその上に浮かぶ */
+	.scene {
+		position: relative;
+		width: calc(100% + 32px);
+		margin: 0 -16px;
+		display: grid;
+		place-items: center;
+		padding: 24px 0 48px;
+		overflow: hidden;
+		background:
+			radial-gradient(1px 1px at 8% 12%, #fff 50%, transparent 51%),
+			radial-gradient(1px 1px at 22% 40%, rgb(255 255 255 / 0.6) 50%, transparent 51%),
+			radial-gradient(1px 1px at 64% 10%, rgb(255 255 255 / 0.8) 50%, transparent 51%),
+			radial-gradient(1px 1px at 90% 28%, #fff 50%, transparent 51%),
+			radial-gradient(1px 1px at 78% 52%, rgb(255 255 255 / 0.5) 50%, transparent 51%),
+			radial-gradient(1px 1px at 36% 6%, rgb(255 255 255 / 0.7) 50%, transparent 51%),
+			var(--deep);
+		-webkit-mask: linear-gradient(180deg, transparent, #000 10%, #000 90%, transparent);
+		mask: linear-gradient(180deg, transparent, #000 10%, #000 90%, transparent);
+	}
+	.earth {
+		position: absolute;
+		left: 50%;
+		top: 72%;
+		width: max(900px, 180%);
+		aspect-ratio: 1;
+		translate: -50% 0;
+		border-radius: 50%;
+		background: radial-gradient(circle at 50% 8%, #0f2b40 0%, #091725 18%, #060b12 40%);
+		box-shadow:
+			0 0 0 1.5px rgb(170 222 255 / 0.85),
+			0 -6px 16px 2px rgb(108 196 255 / 0.4),
+			0 -28px 60px 10px rgb(82 227 164 / 0.14);
+		pointer-events: none;
 	}
 	.stream {
 		position: absolute;
-		inset: 50% -16px auto;
-		translate: 0 -50%;
+		inset: 20% 0 auto;
 		display: flex;
 		flex-direction: column;
-		gap: 14px;
+		gap: 12px;
 		overflow: hidden;
-		-webkit-mask: linear-gradient(90deg, transparent, #000 15%, #000 85%, transparent);
-		mask: linear-gradient(90deg, transparent, #000 15%, #000 85%, transparent);
-		opacity: 0.55;
+		-webkit-mask: linear-gradient(90deg, transparent, #000 20%, #000 80%, transparent);
+		mask: linear-gradient(90deg, transparent, #000 20%, #000 80%, transparent);
+		opacity: 0.4;
 		pointer-events: none;
 	}
 	.row {
 		display: flex;
 		gap: 12px;
 		width: max-content;
-		animation: flow 60s linear infinite;
+		animation: flow 120s linear infinite;
 	}
 	.row.rev {
 		animation-direction: reverse;
@@ -400,30 +443,27 @@
 		}
 	}
 	.tile {
-		width: 64px;
-		height: 64px;
-		border-radius: 16px;
+		width: 56px;
+		height: 56px;
+		border-radius: 12px;
 		overflow: hidden;
 		flex: none;
-		border: 3px solid var(--rc);
-		font-size: 12px;
+		box-shadow: 0 0 0 2px var(--rc);
+		font-size: 10px;
 	}
 	.packbtn {
 		all: unset;
 		cursor: pointer;
 		position: relative;
 		-webkit-tap-highlight-color: transparent;
-		transition: transform 0.15s;
-	}
-	.packbtn:hover {
-		transform: scale(1.03);
+		transition: transform 0.15s var(--ease);
 	}
 	.packbtn:active {
 		transform: scale(0.97);
 	}
 	.packbtn:focus-visible {
-		outline: 3px solid #fff;
-		outline-offset: 6px;
+		outline: 2px solid var(--accent);
+		outline-offset: 8px;
 		border-radius: 8px;
 	}
 	.tagline {
@@ -431,8 +471,11 @@
 		text-align: center;
 		font-size: 14px;
 		line-height: 1.7;
-		color: #d6def0;
+		color: var(--sub);
 		margin: 0;
+		max-width: 36rem;
+		text-wrap: balance;
+		word-break: auto-phrase;
 	}
 	.dock {
 		position: sticky;
@@ -441,7 +484,7 @@
 		width: 100%;
 		display: grid;
 		grid-template-columns: 1fr 1fr;
-		gap: 10px;
+		gap: 8px;
 	}
 	.pull {
 		all: unset;
@@ -450,124 +493,147 @@
 		display: flex;
 		flex-direction: column;
 		align-items: center;
+		justify-content: center;
 		gap: 2px;
-		padding: 14px 10px 12px;
-		border-radius: 18px;
-		color: #fff;
+		height: 64px;
+		border-radius: 12px;
 		text-align: center;
 		-webkit-tap-highlight-color: transparent;
-		transition: transform 0.08s;
+		transition:
+			background-color 0.15s var(--ease),
+			transform 0.12s var(--ease);
 	}
 	.pull:active {
-		transform: translateY(4px);
+		transform: scale(0.98);
 	}
 	.pull.one {
-		background: linear-gradient(180deg, #ff9a5c, #ff4f6d);
-		box-shadow:
-			0 5px 0 #b02a49,
-			0 10px 24px rgb(255 79 109 / 0.35);
+		background: var(--accent);
+		color: var(--accent-ink);
 	}
-	.pull.one:active {
-		box-shadow: 0 1px 0 #b02a49;
+	.pull.one:hover {
+		background: #6aeab2;
 	}
 	.pull.ten {
-		background: linear-gradient(180deg, #59c1ff, #2c6ff0);
-		box-shadow:
-			0 5px 0 #1b4aa8,
-			0 10px 24px rgb(44 111 240 / 0.35);
+		background: var(--fg);
+		color: var(--bg);
 	}
-	.pull.ten:active {
-		box-shadow: 0 1px 0 #1b4aa8;
+	.pull.ten:hover {
+		background: #ffffff;
 	}
 	.pl {
-		font-family: 'Dela Gothic One', sans-serif;
-		font-size: 21px;
+		font-size: 17px;
+		font-weight: 700;
 	}
 	.pf {
-		font-size: 11px;
-		font-weight: 700;
-		opacity: 0.9;
+		font-size: 12px;
+		opacity: 0.75;
 	}
 	.stats {
 		display: flex;
-		gap: 10px;
+		gap: 8px;
 		width: 100%;
-		align-items: stretch;
 	}
-	.stats > div {
+	.st {
 		flex: 1;
-		background: rgb(255 255 255 / 0.06);
-		border-radius: 14px;
-		padding: 8px 12px;
+		height: 40px;
+		padding: 0 12px;
 		display: flex;
 		justify-content: space-between;
-		align-items: baseline;
-		font-size: 12px;
-		color: var(--sub);
+		align-items: center;
+		border: 1px solid var(--line);
+		border-radius: 10px;
+		font-size: 13px;
+		color: var(--muted);
 	}
-	.stats b {
-		font-family: 'Dela Gothic One', sans-serif;
-		font-weight: 400;
-		color: #fff;
-		font-size: 16px;
+	.st b {
+		font-family: var(--mono);
+		font-weight: 500;
+		font-variant-numeric: tabular-nums;
+		color: var(--fg);
+		font-size: 14px;
 	}
 	.rbtn {
 		all: unset;
 		cursor: pointer;
-		font-size: 12px;
-		font-weight: 700;
+		display: inline-flex;
+		align-items: center;
+		gap: 4px;
+		height: 40px;
+		padding: 0 12px;
+		border: 1px solid var(--line);
+		border-radius: 10px;
+		font-size: 13px;
 		color: var(--sub);
-		background: rgb(255 255 255 / 0.06);
-		border-radius: 14px;
-		padding: 8px 12px;
+		transition: background-color 0.15s var(--ease);
+	}
+	.rbtn:hover {
+		background: var(--raised);
+	}
+	.chev {
+		display: inline-flex;
+		transition: transform 0.15s var(--ease);
+	}
+	.chev.open {
+		transform: rotate(180deg);
 	}
 	.rates {
 		width: 100%;
-		background: rgb(255 255 255 / 0.05);
-		border-radius: 14px;
-		padding: 10px 12px;
+		background: var(--card);
+		border: 1px solid var(--line);
+		border-radius: 12px;
+		padding: 12px 16px;
 		display: grid;
-		gap: 6px;
+		gap: 4px;
 	}
 	.rr {
 		display: grid;
-		grid-template-columns: 44px 56px 1fr auto;
-		align-items: baseline;
+		grid-template-columns: 64px 64px 1fr auto;
+		align-items: center;
+		height: 28px;
+		font-family: var(--mono);
 		font-size: 13px;
-		gap: 8px;
+		font-variant-numeric: tabular-nums;
+		color: var(--sub);
 	}
-	.rr b {
-		font-family: 'Dela Gothic One', sans-serif;
-		font-weight: 400;
-		color: var(--rc);
+	.rk {
+		display: inline-flex;
+		align-items: center;
+		gap: 8px;
+		color: var(--fg);
+	}
+	.rk i {
+		width: 8px;
+		height: 8px;
+		border-radius: 50%;
+		background: var(--rc);
 	}
 	.rp {
-		font-weight: 900;
+		color: var(--fg);
+		text-align: right;
+		padding-right: 16px;
 	}
-	.rn,
 	.rm {
-		color: var(--sub);
+		color: var(--muted);
 		font-size: 12px;
 	}
 	.rnote {
-		margin: 4px 0 0;
-		font-size: 11px;
-		color: var(--sub);
+		margin: 8px 0 0;
+		font-size: 12px;
+		color: var(--muted);
 	}
 	.nav {
 		position: fixed;
 		left: 50%;
-		bottom: calc(10px + env(safe-area-inset-bottom));
+		bottom: calc(12px + env(safe-area-inset-bottom));
 		translate: -50% 0;
 		z-index: 50;
 		display: flex;
 		gap: 4px;
-		padding: 5px;
-		background: rgb(14 20 48 / 0.85);
-		backdrop-filter: blur(12px);
-		border: 1px solid rgb(255 255 255 / 0.1);
-		border-radius: 22px;
-		box-shadow: 0 10px 30px rgb(0 0 0 / 0.4);
+		padding: 4px;
+		background: rgb(17 20 28 / 0.94);
+		border: 1px solid var(--line);
+		border-radius: 16px;
+		box-shadow: 0 8px 24px rgb(0 0 0 / 0.4);
 	}
 	.nav button {
 		all: unset;
@@ -575,25 +641,29 @@
 		display: flex;
 		flex-direction: column;
 		align-items: center;
+		justify-content: center;
 		gap: 2px;
-		min-width: 76px;
-		padding: 6px 10px;
-		border-radius: 17px;
-		font-size: 11px;
-		font-weight: 700;
-		color: var(--sub);
+		width: 80px;
+		height: 48px;
+		border-radius: 12px;
+		font-size: 12px;
+		color: var(--muted);
 		-webkit-tap-highlight-color: transparent;
+		transition:
+			background-color 0.15s var(--ease),
+			color 0.15s var(--ease);
 	}
-	.nav svg {
-		width: 22px;
-		height: 22px;
+	.nav button:hover {
+		color: var(--sub);
 	}
 	.nav button.on {
-		background: rgb(255 255 255 / 0.12);
-		color: #fff;
+		background: var(--raised);
+		color: var(--fg);
+		box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.06);
 	}
 	@media (prefers-reduced-motion: reduce) {
-		.row {
+		.row,
+		.spinner {
 			animation: none;
 		}
 	}

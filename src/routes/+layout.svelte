@@ -5,10 +5,21 @@
 {@render children()}
 
 <style>
+	/* インクの無彩色（夜の宇宙）＋アクセント 1 色（オーロラの緑） */
 	:global(:root) {
-		--bg: #0a0f24;
-		--fg: #eef2fb;
-		--sub: #9aa5c2;
+		--deep: #07080d;
+		--bg: #0b0d14;
+		--card: #11141c;
+		--raised: #1a1e28;
+		--line: rgb(238 240 245 / 0.08);
+		--fg: #eef0f5;
+		--sub: #a3a9b8;
+		--muted: #7a8296;
+		--accent: #52e3a4;
+		--accent-ink: #06281b;
+		--atmo: #6cc4ff;
+		--ease: cubic-bezier(0.22, 1, 0.36, 1);
+		--mono: 'IBM Plex Mono', ui-monospace, monospace;
 		color-scheme: dark;
 	}
 	:global(*),
@@ -23,28 +34,20 @@
 		margin: 0;
 		min-height: 100dvh;
 		color: var(--fg);
+		background: var(--bg);
 		font-family: 'Zen Kaku Gothic New', system-ui, sans-serif;
 		font-weight: 500;
-		/* 成層圏：上は星のある夜空、下は地平線の夕焼け */
-		background:
-			radial-gradient(140% 50% at 50% 115%, #ff7a59 0%, #c8417a 18%, #3a2470 38%, transparent 60%) fixed,
-			radial-gradient(1px 1px at 12% 18%, #fff 50%, transparent 51%) fixed,
-			radial-gradient(1px 1px at 72% 9%, #fff 50%, transparent 51%) fixed,
-			radial-gradient(1.5px 1.5px at 40% 30%, #cfe3ff 50%, transparent 51%) fixed,
-			radial-gradient(1px 1px at 88% 34%, #fff 50%, transparent 51%) fixed,
-			radial-gradient(1px 1px at 25% 52%, #fff 50%, transparent 51%) fixed,
-			radial-gradient(1.5px 1.5px at 60% 46%, #fff 50%, transparent 51%) fixed,
-			radial-gradient(1px 1px at 5% 70%, #cfe3ff 50%, transparent 51%) fixed,
-			radial-gradient(1px 1px at 95% 62%, #fff 50%, transparent 51%) fixed,
-			linear-gradient(180deg, #050816 0%, #0a1233 45%, #16184a 75%, #2a1d5c 100%) fixed;
-		background-color: var(--bg);
 		overflow-x: hidden;
 	}
 	:global(button) {
 		font-family: inherit;
 	}
+	:global(:focus-visible) {
+		outline: 2px solid var(--accent);
+		outline-offset: 2px;
+	}
 	:global(::selection) {
-		background: #3fa9ff;
-		color: #fff;
+		background: var(--accent);
+		color: var(--accent-ink);
 	}
 </style>

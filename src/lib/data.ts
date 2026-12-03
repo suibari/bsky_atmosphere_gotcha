@@ -40,10 +40,10 @@ export const RARITIES: Rarity[] = ['LR', 'UR', 'SSR', 'SR', 'R', 'N'];
  */
 export const RARITY_CONF: Record<Rarity, { rate: number; color: string; label: string }> = {
 	LR: { rate: 0.6, color: '#fff4c9', label: 'LR' },
-	UR: { rate: 2.4, color: '#ff5fa2', label: 'UR' },
+	UR: { rate: 2.4, color: '#ff6b7f', label: 'UR' },
 	SSR: { rate: 7, color: '#ffc542', label: 'SSR' },
-	SR: { rate: 15, color: '#b98bff', label: 'SR' },
-	R: { rate: 30, color: '#4fb8ff', label: 'R' },
+	SR: { rate: 15, color: '#3ed69a', label: 'SR' },
+	R: { rate: 30, color: '#5cb8ff', label: 'R' },
 	N: { rate: 45, color: '#a3adbd', label: 'N' }
 };
 
