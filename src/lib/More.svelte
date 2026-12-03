@@ -311,7 +311,7 @@
 		flex: 1 1 140px;
 		min-width: 0;
 		font: inherit;
-		font-size: 13px;
+		font-size: 16px;
 		color: var(--fg);
 		background: var(--raised);
 		border: 1px solid var(--line);

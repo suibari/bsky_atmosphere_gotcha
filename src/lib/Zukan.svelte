@@ -306,7 +306,7 @@
 	select,
 	.search {
 		font: inherit;
-		font-size: 14px;
+		font-size: 16px;
 		color: var(--fg);
 		background: var(--raised);
 		border: 1px solid var(--line);
@@ -327,6 +327,7 @@
 	}
 	.search input {
 		all: unset;
+		font-size: 16px;
 		flex: 1;
 		min-width: 0;
 		color: var(--fg);

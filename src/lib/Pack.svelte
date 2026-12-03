@@ -189,6 +189,12 @@
 			background 0.25s;
 		animation: rot 8s linear infinite;
 		mix-blend-mode: screen;
+		display: none;
+	}
+	.s-charge .leak,
+	.s-peak .leak,
+	.s-tear .leak {
+		display: block;
 	}
 	.s-charge .leak {
 		opacity: calc(0.15 + var(--p) * 0.08);

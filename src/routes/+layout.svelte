@@ -29,6 +29,8 @@
 	}
 	:global(html) {
 		-webkit-text-size-adjust: 100%;
+		/* 演出の光や流れるカードが横にはみ出しても、ページ幅を広げない（スマホで拡大率が揺れるのを防ぐ） */
+		overflow-x: clip;
 	}
 	:global(body) {
 		margin: 0;
@@ -37,7 +39,7 @@
 		background: var(--bg);
 		font-family: 'Zen Kaku Gothic New', system-ui, sans-serif;
 		font-weight: 500;
-		overflow-x: hidden;
+		overflow-x: clip;
 	}
 	:global(button) {
 		font-family: inherit;

@@ -392,6 +392,7 @@
 		display: grid;
 		place-items: center;
 		padding: 24px 0 48px;
+		overflow: clip;
 	}
 	.scene {
 		position: absolute;
