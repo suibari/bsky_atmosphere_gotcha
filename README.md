@@ -13,6 +13,8 @@ ATmosphere（AT Protocol）のアプリがカードになって出てくるガ�
 
 `scripts/build-catalog.ts` が以下を集めて `static/data/apps.json` を作る。GitHub Actions が毎日実行するので、アプリが増えるとカードも増える。
 
+生成時は公開 DNS 名の HTTPS 宛先へ直接接続する。名前解決の結果に非公開・特殊用途のアドレスが含まれる宛先や、リダイレクト・8 MiB 超の応答は取得対象から外す。DID は `did:plc` とホスト名だけの `did:web` に対応し、PDS は DID 文書の ID とサービス種別が一致する HTTPS オリジンを使う。IP アドレスの直接指定、認証情報、PDS のパス付き URL は受け付けない。取得できないレコードは集計から外れ、既存の件数下限を割った場合は前回のカタログを維持する。
+
 | 情報源 | 取り方 |
 | --- | --- |
 | [ATStore](https://atstore.fyi) | リレーの `listReposByCollection` で `fyi.atstore.listing.detail` を持つリポジトリを探し、各 PDS から `listRecords` |
