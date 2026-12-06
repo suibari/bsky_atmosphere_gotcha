@@ -7,11 +7,6 @@
 	"workers_dev": false,
 	"triggers": {
 		"crons": ["17 21 * * *"] // 毎日 06:17 JST（UTC で指定）
-	},
-	"vars": {
-		"GITHUB_REPO": "suibari/bsky_atmosphere_gotcha",
-		"GITHUB_WORKFLOW": "deploy.yml",
-		"GITHUB_REF": "main"
 	}
 	// 必要な Secret: GITHUB_TOKEN（Fine-grained PAT, 対象リポジトリのみ, Actions: Read and write）
 }
