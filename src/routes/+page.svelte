@@ -149,7 +149,7 @@
 						<span class="nb">NEW</span>
 						<span class="nt">{t('newApps', { n: added.length })}</span>
 						<span class="nicons">
-							{#each added.slice(0, 5) as a (a.id)}<span class="ni"><AppIcon app={a} hidden={!save.owned[a.id]} /></span>{/each}
+							{#each added.slice(0, 5) as a (a.id)}<span class="ni" class:own={!!save.owned[a.id]}><AppIcon app={a} /></span>{/each}
 						</span>
 						<button type="button" class="nx" onclick={dismissNews} aria-label={t('close')}><X size={16} strokeWidth={1.5} /></button>
 					</div>
@@ -442,6 +442,11 @@
 		margin-left: -6px;
 		border: 2px solid var(--card);
 		font-size: 6px;
+		/* TOP 背景の帯と同じく、未入手もカラーで出して半透明にする */
+		opacity: 0.55;
+	}
+	.ni.own {
+		opacity: 0.95;
 	}
 	.nx {
 		all: unset;
