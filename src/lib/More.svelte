@@ -127,7 +127,7 @@
 		<p class="body">{t('aboutBody')}</p>
 		<h3>{t('contact')}</h3>
 		<p class="contact">
-			<a href="https://bsky.app/profile/suibari.com" target="_blank" rel="noopener">すいばり @suibari.com</a>
+			© 2026 <a href="https://suibari.com/" target="_blank" rel="noopener">suibari.com</a>
 		</p>
 		<p class="sub">{t('contactNote')}</p>
 		<h3>{t('dataSources')}</h3>
