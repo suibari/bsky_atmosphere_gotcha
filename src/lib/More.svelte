@@ -127,7 +127,7 @@
 		<p class="body">{t('aboutBody')}</p>
 		<h3>{t('contact')}</h3>
 		<p class="contact">
-			Developed by <a href="https://nagi.suibari.com/profile/did:plc:uixgxpiqf4i63p6rgpu7ytmx" target="_blank" rel="noopener">suibari</a>
+			© 2026 <a href="https://suibari.com/" target="_blank" rel="noopener">suibari.com</a>
 		</p>
 		<p class="sub">{t('contactNote')}</p>
 		<h3>{t('dataSources')}</h3>
