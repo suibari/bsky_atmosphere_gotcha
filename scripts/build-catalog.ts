@@ -480,6 +480,27 @@ async function resolveHandles(dids: string[]): Promise<Map<string, string>> {
 	return map;
 }
 
+// ---------- 件数の急減の承認 ----------
+
+/**
+ * `--accept-drop courier=138` を読む（複数可）。
+ * 情報源が本当に減ったと人が確かめたときに、その情報源とその件数のときだけ件数ガードを通すためのもの。
+ * 毎日の自動実行では渡さない（渡さなければ従来どおり止まる）
+ */
+function parseAcceptDrops(argv: string[]): Map<Source, number> {
+	const out = new Map<Source, number>();
+	for (let i = 0; i < argv.length; i++) {
+		let v: string | undefined;
+		if (argv[i] === '--accept-drop') v = argv[++i];
+		else if (argv[i].startsWith('--accept-drop=')) v = argv[i].slice('--accept-drop='.length);
+		else continue;
+		const m = v?.match(/^(courier|profile|atstore)=(\d+)$/);
+		if (!m) throw new Error(`invalid --accept-drop "${v ?? ''}" (expected e.g. courier=138)`);
+		out.set(m[1] as Source, Number(m[2]));
+	}
+	return out;
+}
+
 // ---------- 本体 ----------
 
 async function main() {
@@ -498,10 +519,30 @@ async function main() {
 	// 情報源が一時的に落ちている日にカタログを作ると、そこにしか載っていないアプリが「消えた」扱いになる。
 	// 件数が急に減ったら書き出さずに止める（GitHub Actions はここで失敗し、前日のカタログのまま配信が続く）
 	const counts = { courier: courier.length, profile: profiles.length, atstore: atstore.length };
+	const accepts = parseAcceptDrops(process.argv.slice(2));
+	// 承認した減少で説明できる件数（まとめた件数のガードに使う）
+	let acceptedLoss = 0;
 	for (const [k, n] of Object.entries(counts) as [keyof typeof counts, number][]) {
 		const before = prev?.sourceCounts?.[k];
-		if (n === 0 || (before && n < before * 0.7)) {
-			throw new Error(`source "${k}" returned ${n} entries (previous: ${before ?? '-'}). Aborting to protect IDs.`);
+		const dropped = !!before && n < before * 0.7;
+		const ack = accepts.get(k);
+		if (ack !== undefined && !dropped) {
+			console.warn(`  ! --accept-drop ${k}=${ack} was given, but "${k}" did not drop (${n}, previous: ${before ?? '-'}). Ignored.`);
+		}
+		if (n === 0 || dropped) {
+			// 情報源が本当に減ったときだけ、人が件数を確かめたうえで通す。件数が 1 件でも違えば止める
+			if (n > 0 && ack === n) {
+				console.warn(`  ! source "${k}" dropped ${before} -> ${n}; accepted by --accept-drop ${k}=${n}.`);
+				acceptedLoss += before! - n;
+				continue;
+			}
+			throw new Error(
+				`source "${k}" returned ${n} entries (previous: ${before ?? '-'}). Aborting to protect IDs.` +
+					(n > 0
+						? ` If the source really shrank, verify it and re-run with --accept-drop ${k}=${n}.` +
+							(ack !== undefined ? ` (--accept-drop ${k}=${ack} does not match.)` : '')
+						: '')
+			);
 		}
 	}
 
@@ -510,7 +551,16 @@ async function main() {
 	const groups = mergeApps(raw, own);
 	console.log(`  merged apps: ${groups.length}`);
 	if (prev && groups.length < prev.apps.length * 0.85) {
-		throw new Error(`merged apps dropped from ${prev.apps.length} to ${groups.length}. Aborting to protect IDs.`);
+		const lost = prev.apps.length - groups.length;
+		// 承認した情報源の減少分を超えて減っていたら、別の何かが起きているので止める
+		if (!acceptedLoss || lost > acceptedLoss) {
+			throw new Error(
+				`merged apps dropped from ${prev.apps.length} to ${groups.length}` +
+					(acceptedLoss ? ` (more than the accepted source drop of ${acceptedLoss})` : '') +
+					'. Aborting to protect IDs.'
+			);
+		}
+		console.warn(`  ! merged apps dropped ${prev.apps.length} -> ${groups.length}; within the accepted source drop (${acceptedLoss}).`);
 	}
 
 	// 利用者数を数える接頭辞を決める
