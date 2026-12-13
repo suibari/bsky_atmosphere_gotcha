@@ -20,7 +20,7 @@ export interface App {
 	devDid: string | null;
 	devHandle: string | null;
 	links: { label: string; url: string }[];
-	sources: ('courier' | 'profile' | 'atstore')[];
+	sources: ('courier' | 'profile' | 'atstore' | 'semble')[];
 	alternativeFor: string | null;
 }
 

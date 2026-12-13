@@ -18,10 +18,11 @@ ATmosphere（AT Protocol）のアプリがカードになって出てくるガ�
 | [ATStore](https://atstore.fyi) | リレーの `listReposByCollection` で `fyi.atstore.listing.detail` を持つリポジトリを探し、各 PDS から `listRecords` |
 | community.lexicon.app.profile | 同上（アプリ自身の自己紹介レコード） |
 | [Courier](https://courier.social) | `https://courier.social/app_catalog.json` |
+| [Semble](https://semble.so) | `network.cosmik.collection` のうち名前・説明が「ATproto アプリ集」のもの（例: atproto apps / ATmosphere apps）に入っている URL をホストごとにまとめる。OAuth クライアントメタデータ（`/oauth-client-metadata.json` など）を公開しているか、UFOs でドメインを逆にした自前の接頭辞にレコードがあるホストだけを載せる（前回載せたものは、コレクションに残っているかぎり載せ続ける）。名前とアイコンは OAuth の `client_name` / `logo_uri`、なければカードのタイトル・説明・画像 |
 | 利用者数 | [UFOs API](https://ufos-api.microcosm.blue) の `/prefix?since=<90日前>` の `dids_estimate`（直近90日にレコードを書いた人の推定数） |
 
 同じアプリはホスト名（tangled.org/… のような他アプリ配下のパスは除く）か名前でまとめる。
-利用者数を数える NSID 接頭辞は、Courier の `collectionPrefix`・app.profile の `lexicons.produces`・ドメインを逆にしたもの（`plyr.fm` → `fm.plyr`）の候補から最大のものを使う。ドメインの持ち主がいる接頭辞（`app.bsky` は bsky.app）は他のアプリには数えない。
+利用者数を数える NSID 接頭辞は、Courier の `collectionPrefix`・app.profile の `lexicons.produces`・ドメインを逆にしたもの（`plyr.fm` → `fm.plyr`）の候補から最大のものを使う。ドメインの持ち主がいる接頭辞（`app.bsky` は bsky.app）は他のアプリには数えない。`io.github`（github.io）・`dev.pages` などホスティングサービスの親の接頭辞は、たくさんの人のアプリの合計なので数えない（`io.github.<ユーザー名>` は数える）。
 
 ### 図鑑番号と記録の引き継ぎ
 
@@ -64,6 +65,6 @@ GitHub Actions（`.github/workflows/deploy.yml`）で自動化する場合は、
 
 ## 掲載の基準
 
-- ATStore・community.lexicon.app.profile・Courier の **どれか 1 つ以上に載っているアプリだけ** がカードになる（UFOs は利用者数を数えるのにだけ使い、アプリを見つけるのには使わない）
+- ATStore・community.lexicon.app.profile・Courier・Semble の **どれか 1 つ以上に載っているアプリだけ** がカードになる（Semble は ATproto のアプリと確かめられたものだけ）（UFOs は利用者数を数えるのにだけ使い、アプリを見つけるのには使わない）
 - ATStore はアイコンが無いもの、名前が test などのお試し登録、URL が example.com などのものを除く
 - 載せたいときは ATStore に登録するか、アプリのアカウントで `community.lexicon.app.profile` レコードを書く（翌日の更新で入る）
