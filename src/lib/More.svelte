@@ -139,6 +139,7 @@
 				>
 			</li>
 			<li><a href="https://courier.social" target="_blank" rel="noopener">Courier — ATmosphere App Catalog</a></li>
+			<li><a href="https://semble.so" target="_blank" rel="noopener">Semble</a></li>
 			<li><a href="https://ufos.microcosm.blue" target="_blank" rel="noopener">UFOs (microcosm)</a></li>
 		</ul>
 		<p class="sub">{t('updated')}: {dateFmt.format(new Date(catalog.generatedAt))} · {catalog.apps.length} apps</p>
