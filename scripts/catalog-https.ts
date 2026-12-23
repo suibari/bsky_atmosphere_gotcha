@@ -61,10 +61,14 @@ function isPublicAddress({ address, family }: { address: string; family: number 
 const MAX_JSON_BYTES = 8 * 1024 * 1024;
 class NonPublicDestination extends Error {}
 
-export async function readPublicJson<T>(value: string, headers: Record<string, string>): Promise<T | null> {
+export async function readPublicJson<T>(
+	value: string,
+	headers: Record<string, string>,
+	timeoutMs = 20000
+): Promise<T | null> {
 	const url = parsePublicHttpsUrl(value);
 	if (!url) return null;
-	const signal = AbortSignal.timeout(20000);
+	const signal = AbortSignal.timeout(timeoutMs);
 	const options: https.RequestOptions & { autoSelectFamily: boolean } = {
 		headers: { ...headers, 'accept-encoding': 'identity' },
 		signal,

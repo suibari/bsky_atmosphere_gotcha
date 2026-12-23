@@ -429,12 +429,12 @@ interface OAuthMeta {
 async function findOAuthMeta(origin: string): Promise<OAuthMeta | null> {
 	for (const p of OAUTH_PATHS) {
 		try {
-			const res = await fetch(origin + p, {
-				headers: { 'user-agent': UA, accept: 'application/json' },
-				signal: AbortSignal.timeout(8000)
-			});
-			if (!res.ok) continue;
-			const j = (await res.json()) as OAuthMeta;
+			// Semble のカード URL は誰でも書けるので、ほかの取得と同じく検証済みの公開 HTTPS だけに接続する
+			const j = await readPublicJson<OAuthMeta>(
+				origin + p,
+				{ 'user-agent': UA, accept: 'application/json' },
+				8000
+			);
 			if (j && typeof j.client_id === 'string' && Array.isArray(j.redirect_uris)) return j;
 		} catch {
 			/* 次の置き場所へ */
