@@ -14,6 +14,7 @@
 import { writeFile, mkdir, readFile } from 'node:fs/promises';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { didDocumentUrl, pdsOrigin, readPublicJson } from './catalog-https.js';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const OUT = resolve(ROOT, 'static/data/apps.json');
@@ -93,16 +94,10 @@ interface PrevCatalog {
 async function getJson<T>(url: string, tries = 3): Promise<T | null> {
 	for (let i = 0; i < tries; i++) {
 		try {
-			const res = await fetch(url, {
-				headers: { 'user-agent': UA, accept: 'application/json' },
-				signal: AbortSignal.timeout(20000)
-			});
-			if (res.status === 404 || res.status === 400) return null;
-			if (!res.ok) throw new Error(`${res.status}`);
-			return (await res.json()) as T;
-		} catch (e) {
+			return await readPublicJson<T>(url, { 'user-agent': UA, accept: 'application/json' });
+		} catch {
 			if (i === tries - 1) {
-				console.warn(`  ! fetch failed: ${url} (${(e as Error).message})`);
+				console.warn(`  ! fetch failed: ${new URL(url).origin}`);
 				return null;
 			}
 			await new Promise((r) => setTimeout(r, 800 * (i + 1)));
@@ -205,12 +200,8 @@ function blobUrl(did: string, blob: unknown, kind: 'avatar' | 'banner' = 'avatar
 const pdsCache = new Map<string, string | null>();
 async function resolvePds(did: string): Promise<string | null> {
 	if (pdsCache.has(did)) return pdsCache.get(did)!;
-	let doc: { service?: { id: string; serviceEndpoint: string }[] } | null = null;
-	if (did.startsWith('did:plc:')) doc = await getJson(`https://plc.directory/${did}`);
-	else if (did.startsWith('did:web:'))
-		doc = await getJson(`https://${did.slice(8).replace(/:/g, '/')}/.well-known/did.json`);
-	const svc = doc?.service?.find((s) => s.id === '#atproto_pds' || s.id.endsWith('#atproto_pds'));
-	const ep = svc?.serviceEndpoint ?? null;
+	const url = didDocumentUrl(did);
+	const ep = url ? pdsOrigin(did, await getJson<unknown>(url.href)) : null;
 	pdsCache.set(did, ep);
 	return ep;
 }
@@ -245,7 +236,7 @@ async function listRecords(did: string, collection: string): Promise<RepoRecord[
 		const q = new URLSearchParams({ repo: did, collection, limit: '100' });
 		if (cursor) q.set('cursor', cursor);
 		const res = await getJson<{ records: RepoRecord[]; cursor?: string }>(
-			`${pds.replace(/\/$/, '')}/xrpc/com.atproto.repo.listRecords?${q}`
+			`${pds}/xrpc/com.atproto.repo.listRecords?${q}`
 		);
 		if (!res) break;
 		out.push(...res.records);
@@ -438,12 +429,12 @@ interface OAuthMeta {
 async function findOAuthMeta(origin: string): Promise<OAuthMeta | null> {
 	for (const p of OAUTH_PATHS) {
 		try {
-			const res = await fetch(origin + p, {
-				headers: { 'user-agent': UA, accept: 'application/json' },
-				signal: AbortSignal.timeout(8000)
-			});
-			if (!res.ok) continue;
-			const j = (await res.json()) as OAuthMeta;
+			// Semble のカード URL は誰でも書けるので、ほかの取得と同じく検証済みの公開 HTTPS だけに接続する
+			const j = await readPublicJson<OAuthMeta>(
+				origin + p,
+				{ 'user-agent': UA, accept: 'application/json' },
+				8000
+			);
 			if (j && typeof j.client_id === 'string' && Array.isArray(j.redirect_uris)) return j;
 		} catch {
 			/* 次の置き場所へ */
