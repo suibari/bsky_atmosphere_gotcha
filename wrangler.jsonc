@@ -7,5 +7,7 @@
 	"assets": {
 		"directory": "./build",
 		"not_found_handling": "single-page-application"
-	}
+	},
+	// main 以外のブランチの Workers Builds は `wrangler preview` を実行し、このブロックが必要
+	"previews": {}
 }
