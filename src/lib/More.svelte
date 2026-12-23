@@ -127,7 +127,7 @@
 		<p class="body">{t('aboutBody')}</p>
 		<h3>{t('contact')}</h3>
 		<p class="contact">
-			<a href="https://bsky.app/profile/suibari.com" target="_blank" rel="noopener">すいばり @suibari.com</a>
+			© 2026 <a href="https://suibari.com/" target="_blank" rel="noopener">suibari.com</a>
 		</p>
 		<p class="sub">{t('contactNote')}</p>
 		<h3>{t('dataSources')}</h3>
@@ -139,6 +139,7 @@
 				>
 			</li>
 			<li><a href="https://courier.social" target="_blank" rel="noopener">Courier — ATmosphere App Catalog</a></li>
+			<li><a href="https://semble.so" target="_blank" rel="noopener">Semble</a></li>
 			<li><a href="https://ufos.microcosm.blue" target="_blank" rel="noopener">UFOs (microcosm)</a></li>
 		</ul>
 		<p class="sub">{t('updated')}: {dateFmt.format(new Date(catalog.generatedAt))} · {catalog.apps.length} apps</p>

@@ -1,0 +1,17 @@
+{
+	"$schema": "../node_modules/wrangler/config-schema.json",
+	// GitHub Actions の schedule は数時間遅れるため、毎朝の起動は Cloudflare の Cron Triggers から行う
+	"name": "atmosphere-gotcha-cron",
+	"main": "index.ts",
+	"compatibility_date": "2026-11-01",
+	"workers_dev": false,
+	"triggers": {
+		"crons": ["17 21 * * *"] // 毎日 06:17 JST（UTC で指定）
+	},
+	"vars": {
+		"GITHUB_REPO": "suibari/bsky_atmosphere_gotcha",
+		"GITHUB_WORKFLOW": "deploy.yml",
+		"GITHUB_REF": "main"
+	}
+	// 必要な Secret: GITHUB_TOKEN（Fine-grained PAT, 対象リポジトリのみ, Actions: Read and write）
+}

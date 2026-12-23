@@ -36,7 +36,7 @@
 	function key(e: KeyboardEvent) {
 		if (e.key === 'Escape') onclose();
 	}
-	const SOURCE_NAME = { courier: 'Courier', profile: 'app.profile', atstore: 'ATStore' };
+	const SOURCE_NAME = { courier: 'Courier', profile: 'app.profile', atstore: 'ATStore', semble: 'Semble' };
 </script>
 
 <svelte:window onkeydown={key} />

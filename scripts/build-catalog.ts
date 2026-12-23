@@ -1,10 +1,11 @@
 /**
  * アプリカタログを作るスクリプト（ビルド時・定期実行用）
  *
- * 3 つの情報源を集めて 1 つの static/data/apps.json にまとめる。
+ * 4 つの情報源を集めて 1 つの static/data/apps.json にまとめる。
  *   1. Courier のアプリカタログ（https://courier.social/app_catalog.json）
  *   2. community.lexicon.app.profile レコード（アプリ自身が書く自己紹介）
  *   3. ATStore の fyi.atstore.listing.detail レコード
+ *   4. Semble（network.cosmik.*）の「ATproto アプリ集」コレクション（ATproto のアプリと確かめられたものだけ）
  * 利用者数は UFOs API（https://ufos-api.microcosm.blue）の dids_estimate を使い、レアリティを決める。
  *
  * 中央サーバー・DB は持たない。GitHub Actions などで定期的にこのスクリプトを回し、
@@ -26,7 +27,7 @@ const UA = 'atmosphere-gotcha-catalog/0.1';
 
 // ---------- 型 ----------
 
-type Source = 'courier' | 'profile' | 'atstore';
+type Source = 'courier' | 'profile' | 'atstore' | 'semble';
 
 interface RawApp {
 	source: Source;
@@ -163,7 +164,22 @@ const SHARED_NS = [
 	'social.psky',
 	'fyi.unravel'
 ];
-const isShared = (p: string) => SHARED_NS.some((s) => p === s || p.startsWith(s + '.'));
+/**
+ * ホスティングサービスの親ドメイン（xxx.github.io → io.github）。ここは多くの人のアプリの合計なので数えない。
+ * その下の自前の接頭辞（io.github.xxx）は本人のものなので、完全一致のときだけ共有扱いにする
+ */
+const HOSTING_NS = [
+	'io.github',
+	'dev.pages',
+	'app.vercel',
+	'app.netlify',
+	'dev.fly',
+	'dev.workers',
+	'app.lovable',
+	'run.val',
+	'social.bsky'
+];
+const isShared = (p: string) => HOSTING_NS.includes(p) || SHARED_NS.some((s) => p === s || p.startsWith(s + '.'));
 
 /** NSID から接頭辞（authority の部分＝最後の名前を除いた最初の 2 段）を取る */
 function nsidAuthority(nsid: string): string | null {
@@ -358,9 +374,199 @@ async function fromAtstore(): Promise<RawApp[]> {
 	return out;
 }
 
+// ---------- 4. Semble ----------
+// Semble（network.cosmik.*）でみんなが作っている「ATproto アプリ集」のコレクションに入っている URL を集める。
+// ブログや記事も混ざるので、次のどちらかで「ATproto のアプリ」と確かめられたホストだけを載せる
+//   - OAuth クライアントメタデータを公開している（ATproto でログインできる）
+//   - UFOs で、ドメインを逆にした自前の接頭辞（poll.blue → blue.poll）にレコードがある（共有の接頭辞は除く）
+
+/** アプリ集らしいコレクション名・説明 */
+const SEMBLE_APP_COLLECTION =
+	/(atproto|at proto|atmosphere|bluesky).{0,20}(app|tool|project|directory|client)|app directory|apps? (on|for|built)|atmospheric apps|non-bsky|delights|cool apps|@apps/i;
+/** アプリ集ではないもの（アイデア・読み物・終わったプロジェクトなど） */
+const SEMBLE_NOT_APPS = /ideas|essays|pattern language|durable|non-atproto|discontinued/i;
+/** ホスト単位ではアプリにならない場所（コード置き場・ストア・ブログ基盤・プロトコルの公式サイトなど） */
+const SEMBLE_SKIP_HOSTS = new Set([
+	'github.com',
+	'gitlab.com',
+	'codeberg.org',
+	'tangled.org',
+	'tangled.sh',
+	'bsky.app',
+	'bsky.social',
+	'docs.bsky.app',
+	'atproto.com',
+	'semble.so',
+	'leaflet.pub',
+	'medium.com',
+	'substack.com',
+	'youtube.com',
+	'youtu.be',
+	'chromewebstore.google.com',
+	'addons.mozilla.org',
+	'apps.apple.com',
+	'play.google.com',
+	'npmjs.com',
+	'pypi.org',
+	'crates.io'
+]);
+const OAUTH_PATHS = [
+	'/oauth-client-metadata.json',
+	'/client-metadata.json',
+	'/oauth/client-metadata.json',
+	'/.well-known/oauth-client-metadata',
+	'/client_metadata.json'
+];
+
+interface OAuthMeta {
+	client_id?: string;
+	client_name?: string;
+	logo_uri?: string;
+	redirect_uris?: string[];
+}
+
+/** OAuth クライアントメタデータを探す（よくある置き場所を順に見る） */
+async function findOAuthMeta(origin: string): Promise<OAuthMeta | null> {
+	for (const p of OAUTH_PATHS) {
+		try {
+			const res = await fetch(origin + p, {
+				headers: { 'user-agent': UA, accept: 'application/json' },
+				signal: AbortSignal.timeout(8000)
+			});
+			if (!res.ok) continue;
+			const j = (await res.json()) as OAuthMeta;
+			if (j && typeof j.client_id === 'string' && Array.isArray(j.redirect_uris)) return j;
+		} catch {
+			/* 次の置き場所へ */
+		}
+	}
+	return null;
+}
+
+interface SembleCard {
+	url: string;
+	type?: string;
+	title?: string;
+	description?: string;
+	imageUrl?: string;
+}
+
+/**
+ * 記事・イベントのページか（アプリそのものではなく、アプリについて書いたブログ記事やカンファレンスのセッションなど）。
+ * トップページはメタデータが article でもアプリとして扱う（サイト全体に og:type=article を付けているアプリがある）
+ */
+function isArticleCard(c: SembleCard): boolean {
+	const path = new URL(c.url).pathname;
+	if (path.replace(/\/+$/, '') === '') return false;
+	if (c.type === 'article' || c.type === 'event') return true;
+	if (/\/(blog|posts?|ramblings|notes|articles?|news|events?)\//i.test(path)) return true;
+	// Leaflet などの記事（/<TID>）
+	return /^\/[2-7a-z]{13}\/?$/.test(path);
+}
+
+/** ページタイトルからアプリ名らしい部分を取る（「SonaSky | Browse Species」→「SonaSky」） */
+function nameFromTitle(title: string | undefined): string | undefined {
+	const t = title?.trim();
+	if (!t) return undefined;
+	const head = t.split(/\s+[|–—·]\s+|\s+-\s+|:\s+/)[0].trim();
+	return (head.length >= 2 ? head : t).slice(0, 60);
+}
+
+/**
+ * @param keepHosts 前回 Semble から載せたホスト。確認（OAuth・UFOs）が一時的に通らなくても、
+ *   コレクションに残っているかぎり載せ続ける（サイトが 1 日落ちただけでカードが消えないように）
+ */
+async function fromSemble(keepHosts: Set<string>): Promise<RawApp[]> {
+	const colRepos = await listReposByCollection('network.cosmik.collection');
+	console.log(`  semble collection repos: ${colRepos.length}`);
+	const cols = (
+		await pool(colRepos, 8, async (did) =>
+			(await listRecords(did, 'network.cosmik.collection')).map((r) => ({ did, uri: r.uri, v: r.value }))
+		)
+	)
+		.flat()
+		.filter(({ v }) => {
+			const name = typeof v.name === 'string' ? v.name : '';
+			const desc = typeof v.description === 'string' ? v.description : '';
+			return SEMBLE_APP_COLLECTION.test(`${name} ${desc}`) && !SEMBLE_NOT_APPS.test(name);
+		});
+	const wanted = new Set(cols.map((c) => c.uri));
+	// コレクションへの追加（collectionLink）とカードは、持ち主と共同編集者のリポジトリにある
+	const repos = new Set<string>();
+	for (const c of cols) {
+		repos.add(c.did);
+		for (const x of Array.isArray(c.v.collaborators) ? (c.v.collaborators as unknown[]) : []) {
+			const did = typeof x === 'string' ? x : (x as { did?: string })?.did;
+			if (did?.startsWith('did:')) repos.add(did);
+		}
+	}
+	console.log(`  semble app collections: ${cols.length} (repos: ${repos.size})`);
+	const cards = new Map<string, SembleCard>();
+	const links: { card?: string; collection?: string }[] = [];
+	await pool([...repos], 8, async (did) => {
+		for (const r of await listRecords(did, 'network.cosmik.card')) {
+			const content = r.value.content as { url?: string; metadata?: Record<string, unknown> } | undefined;
+			if (typeof content?.url !== 'string') continue;
+			const m = content.metadata ?? {};
+			cards.set(r.uri, {
+				url: content.url,
+				type: typeof m.type === 'string' ? m.type : undefined,
+				title: typeof m.title === 'string' ? m.title : undefined,
+				description: typeof m.description === 'string' ? m.description : undefined,
+				imageUrl: typeof m.imageUrl === 'string' ? m.imageUrl : undefined
+			});
+		}
+		for (const r of await listRecords(did, 'network.cosmik.collectionLink')) {
+			const v = r.value as { card?: { uri?: string }; collection?: { uri?: string } };
+			links.push({ card: v.card?.uri, collection: v.collection?.uri });
+		}
+	});
+
+	// ホストごとにまとめる（同じアプリのページが何枚も入っていることがある）
+	const byHost = new Map<string, SembleCard[]>();
+	for (const l of links) {
+		if (!l.collection || !wanted.has(l.collection) || !l.card) continue;
+		const c = cards.get(l.card);
+		const host = normHost(c?.url);
+		if (!c || !host || SEMBLE_SKIP_HOSTS.has(host) || isArticleCard(c)) continue;
+		if (!byHost.has(host)) byHost.set(host, []);
+		if (!byHost.get(host)!.some((x) => x.url === c.url)) byHost.get(host)!.push(c);
+	}
+	console.log(`  semble hosts: ${byHost.size}`);
+
+	// ATproto のアプリか確かめる。UFOs（利用者数の取得と同じキャッシュ）を先に見て、だめなら OAuth メタデータ
+	const out: RawApp[] = [];
+	let viaUfos = 0;
+	let viaOAuth = 0;
+	let viaKeep = 0;
+	await pool([...byHost], 12, async ([host, list]) => {
+		const own = prefixesFromHost(host)[0];
+		const active = !!own && !isShared(own) && ((await prefixUsers(own)) ?? 0) > 0;
+		const root = list.find((c) => new URL(c.url).pathname.replace(/\/+$/, '') === '') ?? list[0];
+		const origin = new URL(root.url).origin;
+		const oauth = await findOAuthMeta(origin);
+		if (active) viaUfos++;
+		else if (oauth) viaOAuth++;
+		else if (keepHosts.has(host)) viaKeep++;
+		else return;
+		const name = oauth?.client_name?.trim() || nameFromTitle(root.title) || host;
+		out.push({
+			source: 'semble',
+			name,
+			description: root.description?.trim() || list.find((c) => c.description)?.description?.trim(),
+			url: `${origin}/`,
+			icon: cleanUrl(oauth?.logo_uri),
+			banner: cleanUrl(root.imageUrl ?? list.find((c) => c.imageUrl)?.imageUrl),
+			prefixes: []
+		});
+	});
+	console.log(`  semble verified: ufos=${viaUfos} oauth=${viaOAuth} kept=${viaKeep}`);
+	return out;
+}
+
 // ---------- 合体 ----------
 
-const SOURCE_RANK: Record<Source, number> = { profile: 0, atstore: 1, courier: 2 };
+const SOURCE_RANK: Record<Source, number> = { profile: 0, atstore: 1, courier: 2, semble: 3 };
 
 function slugify(s: string): string {
 	return (
@@ -471,13 +677,30 @@ async function resolveHandles(dids: string[]): Promise<Map<string, string>> {
 	return map;
 }
 
+// ---------- 件数の急減の承認 ----------
+
+/**
+ * `--accept-drop courier=138` を読む（複数可）。
+ * 情報源が本当に減ったと人が確かめたときに、その情報源とその件数のときだけ件数ガードを通すためのもの。
+ * 毎日の自動実行では渡さない（渡さなければ従来どおり止まる）
+ */
+function parseAcceptDrops(argv: string[]): Map<Source, number> {
+	const out = new Map<Source, number>();
+	for (let i = 0; i < argv.length; i++) {
+		let v: string | undefined;
+		if (argv[i] === '--accept-drop') v = argv[++i];
+		else if (argv[i].startsWith('--accept-drop=')) v = argv[i].slice('--accept-drop='.length);
+		else continue;
+		const m = v?.match(/^(courier|profile|atstore|semble)=(\d+)$/);
+		if (!m) throw new Error(`invalid --accept-drop "${v ?? ''}" (expected e.g. courier=138)`);
+		out.set(m[1] as Source, Number(m[2]));
+	}
+	return out;
+}
+
 // ---------- 本体 ----------
 
 async function main() {
-	console.log('Fetching sources...');
-	const [courier, profiles, atstore] = await Promise.all([fromCourier(), fromProfiles(), fromAtstore()]);
-	console.log(`  courier=${courier.length} profile=${profiles.length} atstore=${atstore.length}`);
-
 	// 前回のカタログ
 	let prev: PrevCatalog | null = null;
 	try {
@@ -485,23 +708,66 @@ async function main() {
 	} catch {
 		/* 初回 */
 	}
+	const prevSembleHosts = new Set(
+		(prev?.apps ?? []).filter((a) => a.sources.includes('semble') && a.host).map((a) => a.host!)
+	);
+
+	console.log('Fetching sources...');
+	const [courier, profiles, atstore, semble] = await Promise.all([
+		fromCourier(),
+		fromProfiles(),
+		fromAtstore(),
+		fromSemble(prevSembleHosts)
+	]);
+	console.log(
+		`  courier=${courier.length} profile=${profiles.length} atstore=${atstore.length} semble=${semble.length}`
+	);
 
 	// 情報源が一時的に落ちている日にカタログを作ると、そこにしか載っていないアプリが「消えた」扱いになる。
 	// 件数が急に減ったら書き出さずに止める（GitHub Actions はここで失敗し、前日のカタログのまま配信が続く）
-	const counts = { courier: courier.length, profile: profiles.length, atstore: atstore.length };
+	const counts = { courier: courier.length, profile: profiles.length, atstore: atstore.length, semble: semble.length };
+	const accepts = parseAcceptDrops(process.argv.slice(2));
+	// 承認した減少で説明できる件数（まとめた件数のガードに使う）
+	let acceptedLoss = 0;
 	for (const [k, n] of Object.entries(counts) as [keyof typeof counts, number][]) {
 		const before = prev?.sourceCounts?.[k];
-		if (n === 0 || (before && n < before * 0.7)) {
-			throw new Error(`source "${k}" returned ${n} entries (previous: ${before ?? '-'}). Aborting to protect IDs.`);
+		const dropped = !!before && n < before * 0.7;
+		const ack = accepts.get(k);
+		if (ack !== undefined && !dropped) {
+			console.warn(`  ! --accept-drop ${k}=${ack} was given, but "${k}" did not drop (${n}, previous: ${before ?? '-'}). Ignored.`);
+		}
+		if (n === 0 || dropped) {
+			// 情報源が本当に減ったときだけ、人が件数を確かめたうえで通す。件数が 1 件でも違えば止める
+			if (n > 0 && ack === n) {
+				console.warn(`  ! source "${k}" dropped ${before} -> ${n}; accepted by --accept-drop ${k}=${n}.`);
+				acceptedLoss += before! - n;
+				continue;
+			}
+			throw new Error(
+				`source "${k}" returned ${n} entries (previous: ${before ?? '-'}). Aborting to protect IDs.` +
+					(n > 0
+						? ` If the source really shrank, verify it and re-run with --accept-drop ${k}=${n}.` +
+							(ack !== undefined ? ` (--accept-drop ${k}=${ack} does not match.)` : '')
+						: '')
+			);
 		}
 	}
 
-	const raw = [...profiles, ...atstore, ...courier];
+	const raw = [...profiles, ...atstore, ...courier, ...semble];
 	const own = computeOwnHosts(raw);
 	const groups = mergeApps(raw, own);
 	console.log(`  merged apps: ${groups.length}`);
 	if (prev && groups.length < prev.apps.length * 0.85) {
-		throw new Error(`merged apps dropped from ${prev.apps.length} to ${groups.length}. Aborting to protect IDs.`);
+		const lost = prev.apps.length - groups.length;
+		// 承認した情報源の減少分を超えて減っていたら、別の何かが起きているので止める
+		if (!acceptedLoss || lost > acceptedLoss) {
+			throw new Error(
+				`merged apps dropped from ${prev.apps.length} to ${groups.length}` +
+					(acceptedLoss ? ` (more than the accepted source drop of ${acceptedLoss})` : '') +
+					'. Aborting to protect IDs.'
+			);
+		}
+		console.warn(`  ! merged apps dropped ${prev.apps.length} -> ${groups.length}; within the accepted source drop (${acceptedLoss}).`);
 	}
 
 	// 利用者数を数える接頭辞を決める
@@ -512,25 +778,41 @@ async function main() {
 	});
 	// 接頭辞の持ち主：ドメインを逆にした接頭辞が一致するアプリ（bsky.app → app.bsky）。
 	// 持ち主がいる接頭辞は、ほかのアプリ（サードパーティのクライアント・サブドメインの記事など）には数えない
-	const owners = new Map<string, Set<number>>();
-	base.forEach(({ ownHost }, i) => {
-		const ps = prefixesFromHost(ownHost);
-		if (!ps[0]) return;
-		if (!owners.has(ps[0])) owners.set(ps[0], new Set());
-		owners.get(ps[0])!.add(i);
-	});
-	const plans = base.map(({ g, host, ownHost }, i) => {
+	// Semble にしか載っていないアプリ（いちばん弱い情報源）は、ほかの情報源のアプリの接頭辞を取らない。
+	// 先にそれ以外のアプリで持ち主と候補を決め、残った接頭辞だけを Semble だけのアプリで分ける
+	const sembleOnly = (i: number) => base[i].g.every((r) => r.source === 'semble');
+	const makeOwners = (pick: (i: number) => boolean) => {
+		const owners = new Map<string, Set<number>>();
+		base.forEach(({ ownHost }, i) => {
+			if (!pick(i)) return;
+			const ps = prefixesFromHost(ownHost);
+			if (!ps[0]) return;
+			if (!owners.has(ps[0])) owners.set(ps[0], new Set());
+			owners.get(ps[0])!.add(i);
+		});
+		return owners;
+	};
+	const owners = makeOwners((i) => !sembleOnly(i));
+	const sembleOwners = makeOwners(sembleOnly);
+	const candsOf = (i: number, own: Map<string, Set<number>>, taken: Set<string>) => {
+		const { g, ownHost } = base[i];
 		const explicit = [...new Set(g.flatMap((r) => r.prefixes))];
 		const alt = g.find((r) => r.alternativeFor)?.alternativeFor;
 		const fromHost = prefixesFromHost(ownHost);
-		const cands = [...new Set([...explicit.filter((p) => p !== alt), ...fromHost])].filter((p) => {
-			const o = owners.get(p);
+		return [...new Set([...explicit.filter((p) => p !== alt), ...fromHost])].filter((p) => {
+			if (taken.has(p)) return false;
+			const o = own.get(p);
 			if (o) return o.has(i);
 			// 親ドメインの接頭辞（kaku.tokimeki.tech → tech.tokimeki）も、持ち主がいればその人のもの
 			return !isShared(p);
 		});
-		return { g, host, ownHost, cands };
+	};
+	const candsList: string[][] = base.map((_, i) => (sembleOnly(i) ? [] : candsOf(i, owners, new Set())));
+	const taken = new Set([...candsList.flat(), ...owners.keys()]);
+	base.forEach((_, i) => {
+		if (sembleOnly(i)) candsList[i] = candsOf(i, sembleOwners, taken);
 	});
+	const plans = base.map(({ g, host, ownHost }, i) => ({ g, host, ownHost, cands: candsList[i] }));
 	const allPrefixes = [...new Set(plans.flatMap((p) => p.cands))];
 	console.log(`Fetching UFOs stats for ${allPrefixes.length} prefixes...`);
 	await pool(allPrefixes, 6, prefixUsers);
