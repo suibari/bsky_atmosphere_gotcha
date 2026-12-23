@@ -21,7 +21,7 @@ async function dispatch(env: Env): Promise<void> {
 	});
 	if (!res.ok) {
 		// 例外にして Cron の実行ログに失敗として残す
-		throw new Error(`workflow_dispatch failed: ${res.status} ${await res.text()}`);
+		throw new Error(`workflow_dispatch failed: HTTP ${res.status}`);
 	}
 	console.log(`dispatched ${env.GITHUB_WORKFLOW} on ${env.GITHUB_REF}`);
 }
